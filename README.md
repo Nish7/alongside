@@ -6,7 +6,7 @@ Write directly alongside your lecture slides, research papers and textbooks. Kee
 
 *Margin in Reading View, captured in a browser test environment using the [sample note](Margin%20Demo/Start%20here.md) and [PDF](Margin%20Demo/Memory.pdf).*
 
-**0.4.1 is a desktop development preview.** This is a separate implementation with its own plugin ID, `margin`. It reads the same v1 note format as Margin PDF Notes 0.3.1. No conversion runs when you open a note.
+**0.4.2 is a desktop development preview.** This is a separate implementation with its own plugin ID, `margin`. It reads the same v1 note format as Margin PDF Notes 0.3.1. No conversion runs when you open a note.
 
 ## Try it separately
 
@@ -33,13 +33,19 @@ Use **Margin PDF Notes → Insert PDF notes** from the command palette on a blan
 | Scroll a zoomed slide or drag with Space or the middle mouse button | Pan a magnified page |
 | Double-click a slide | Reset its magnification |
 | F with a page focused | Toggle full-window reading and editing |
-| Escape | Finish writing or exit full-window mode |
+| Escape | Return to Normal mode in Vim, finish a non-Vim edit, or exit full-window mode with a page focused |
 | Shift+Backspace or Shift+Delete with a PDF focused in Live Preview | Detach the PDF, keeping the writing in page order and the file in the vault |
 | Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z | Undo or redo through the parent note |
 | Cmd/Ctrl+B or I | Wrap the selection in bold or italic Markdown |
 | Enter in a list | Continue a bullet, task or numbered item |
 
 Commands for zoom, fit, full window and removal can be assigned hotkeys. Select a page first. Settings control the initial split and side, available width, font size, line height, paragraph spacing and the two gaps. Surrounding Markdown keeps its own width and typography. The preview supports Reading View and includes a print renderer for Obsidian PDF export.
+
+## Vim and dark PDFs
+
+When Vim key bindings are enabled in Obsidian, click a note to start in Normal mode. Press `i` to insert, Escape to return to Normal, and click outside to finish. Use `u` and Ctrl+R for undo and redo in the active annotation. The surrounding Markdown document keeps its own history. Reopen the annotation after changing the Vim preference. Custom mappings from other plugins do not automatically transfer.
+
+With PDF Toggle Dark Mode enabled, use its existing toggle or theme-following setting. The plugin filters the painted PDF pages. Text selection, writing and print images remain separate. Without that plugin, the pages retain their original colors.
 
 ## Compatibility
 
@@ -59,7 +65,7 @@ npm ci
 npm run check
 ```
 
-The check type-checks the project, builds into `release/margin` and executes the test suite. For a build alone run `npm run build`. The runtime dependencies are provided by Obsidian. The npm PDF.js and canvas packages are for development and testing.
+The check type-checks the project, builds into `release/margin` and executes the test suite. For a build alone run `npm run build`. Obsidian supplies CodeMirror and PDF.js at runtime. The build bundles the MIT-licensed @replit/codemirror-vim and @replit/codemirror-vim-core packages with their license notice. The npm PDF.js and canvas packages are for development and testing.
 
 The tests use actual CodeMirror history and PDF.js rendering in a simulated host. The Obsidian application, text formatting, layout measurements, and system print dialog are not exercised by that host. Before a public release, confirm the layout in desktop Obsidian using light and dark themes, resize and zoom on a trackpad, check selectable text, verify saved edits after restarting, and inspect an actual exported PDF.
 

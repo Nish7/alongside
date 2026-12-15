@@ -215,3 +215,8 @@ body .markdown-source-view .cm-content > .mg-origin,
     display: none;
   }
 }
+
+/* Keep the edge behind fractional canvas pixels in the same shade as the page. */
+.mg-paper:has(> .mg-plane.pdf-dark-mode) {
+  background: color-mix(in srgb, black calc(var(--pdf-tdm-invert, 1) * 100%), white);
+}

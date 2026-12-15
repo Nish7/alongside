@@ -95,7 +95,8 @@ export class Sheet {
     const box = (this.viewport = slot.ownerDocument.createElement('div'));
     box.className = 'mg-paper';
     this.plane = slot.ownerDocument.createElement('div');
-    this.plane.className = 'mg-plane';
+    // PDF Toggle Dark Mode observes PDF.js viewers and styles their painted layer.
+    this.plane.className = printing ? 'mg-plane' : 'mg-plane pdfViewer';
     box.append(this.plane);
     slot.append(box);
     this.ratio = ratio;
@@ -260,6 +261,7 @@ export class Sheet {
         if (valid()) this.viewport.replaceChildren(image);
         return;
       }
+      canvas.classList.add('canvasWrapper');
       target.append(canvas);
       this.plane.replaceChildren(target);
       this.size();

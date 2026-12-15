@@ -1,6 +1,7 @@
-import { EditorView, keymap } from '@codemirror/view';
-import { EditorState, EditorSelection } from '@codemirror/state';
-import { defaultKeymap, redo, undo } from '@codemirror/commands';
+import { EditorView, keymap, drawSelection } from '@codemirror/view';
+import { EditorState, EditorSelection, Transaction } from '@codemirror/state';
+import { defaultKeymap, history, redo, undo } from '@codemirror/commands';
+import { vim } from '@replit/codemirror-vim';
 import { Component, MarkdownRenderer, Notice, type App } from 'obsidian';
 import {
   address,
@@ -181,6 +182,7 @@ export class Column {
         const cursor = Math.min(cm.state.selection.main.head, next.length);
         cm.dispatch({
           changes: { from: 0, to: cm.state.doc.length, insert: next },
+          annotations: Transaction.addToHistory.of(false),
           selection: { anchor: cursor },
         });
       } finally {
@@ -206,6 +208,10 @@ export class Column {
     item.render?.unload();
     item.render = undefined;
     item.element.replaceChildren();
+    // Read the preference when opening a card so changes apply without a reload.
+    const vault = this.app.vault as { getConfig?: (key: string) => unknown };
+    const useVim =
+      vault.getConfig?.('vimMode') === true || writer.view?.scrollDOM.classList.contains('cm-vimMode');
     const cm = new EditorView({
       parent: item.element,
       doc: item.value,
@@ -216,6 +222,7 @@ export class Column {
           spellcheck: 'true',
         }),
         EditorView.lineWrapping,
+        useVim ? [vim(), history(), drawSelection()] : [],
         EditorState.transactionFilter.of((tr) => {
           if (!tr.docChanged || !forbidden(tr.newDoc.toString())) return tr;
           new Notice('That line is reserved for Margin. Indent it to use it as an example.');

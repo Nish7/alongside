@@ -7,6 +7,12 @@ const dir = 'release/' + metadata.id;
 await mkdir(dir, { recursive: true });
 await build({
   bundle: true,
+  banner: {
+    js:
+      '/*! @replit/codemirror-vim and @replit/codemirror-vim-core\n' +
+      (await readFile('node_modules/@replit/codemirror-vim/LICENSE', 'utf8')) +
+      '*/',
+  },
   entryPoints: ['src/plugin.ts'],
   format: 'cjs',
   platform: 'browser',

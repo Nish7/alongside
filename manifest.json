@@ -1,7 +1,7 @@
 {
   "id": "margin",
   "name": "Margin PDF Notes",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "author": "Margin contributors",
   "minAppVersion": "1.12.7",
   "isDesktopOnly": true,
