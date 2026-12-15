@@ -1,0 +1,77 @@
+# Margin
+
+Write directly alongside your lecture slides, research papers and textbooks. Keep everything in Markdown.
+
+![Margin showing two virtual memory slides on the left and Markdown notes aligned with each diagram on the right](docs/margin.png)
+
+*Margin in Reading View, captured in a browser test environment using the [sample note](Margin%20Demo/Start%20here.md) and [PDF](Margin%20Demo/Memory.pdf).*
+
+**0.4.0 is a desktop development preview.** This is a separate implementation with its own plugin ID, `margin`. It reads the same v1 note format as Margin PDF Notes 0.3.1. No conversion runs when you open a note.
+
+## Try it separately
+
+1. Clone this repository. With Node.js 24 or later installed, run `npm ci` and `npm run check` from the project root.
+2. Open a copy of the **Margin Demo** folder as a separate vault in Obsidian Desktop.
+3. Copy the built `release/margin` folder into the demo vault’s `.obsidian/plugins/` directory.
+4. In Settings → Community plugins, enable community plugins, refresh the list and enable **Margin**.
+5. Open **Start here** in Live Preview. Click beside the third slide to write your first note.
+
+Keep the two implementations in separate vaults during testing. If you ever switch an existing vault, back it up and disable Margin PDF Notes before enabling Margin. Both plugins recognize the same Markdown ranges.
+
+## Write and navigate
+
+Use **Margin → Insert PDF notes** from the command palette on a blank line and choose a vault PDF. The two columns scroll together. Click at the height of a diagram to begin a note at the left writing margin. Click another empty height for a separate thought. Existing writing opens for editing. Markdown renders on blur. Empty clicks leave the document unchanged.
+
+| Action | Result |
+| --- | --- |
+| Drag the gap | Adjust the entire block from 20% to 80% notes width |
+| Right-click the gap | Swap sides |
+| Double-click the gap | Reset the split to 50% |
+| Tab to the divider | Use arrow keys to resize, Shift for larger steps, Enter to swap or Home to reset |
+| Click a PDF page, then press + or =, − or 0 | Zoom in, out or fit that page |
+| Pinch or Ctrl-scroll | Zoom around the pointer, up to 300% |
+| Scroll a zoomed slide or drag with Space or the middle mouse button | Pan a magnified page |
+| Double-click a slide | Reset its magnification |
+| F with a page focused | Toggle full-window reading and editing |
+| Escape | Finish writing or exit full-window mode |
+| Shift+Backspace or Shift+Delete with a PDF focused in Live Preview | Detach the PDF, keeping the writing in page order and the file in the vault |
+| Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z | Undo or redo through the parent note |
+| Cmd/Ctrl+B or I | Wrap the selection in bold or italic Markdown |
+| Enter in a list | Continue a bullet, task or numbered item |
+
+Commands for zoom, fit, full window and removal can be assigned hotkeys. Select a page first. Settings control the initial split and side, available width, font size, line height, paragraph spacing and the two gaps. Surrounding Markdown keeps its own width and typography. The preview supports Reading View and includes a print renderer for Obsidian PDF export.
+
+## Compatibility
+
+- The PDF remains a vault wikilink. Page numbers refer to physical PDF order. Replacing a file with reordered slides may change what an annotation refers to.
+- In Source mode, retain the `margin:v1`, page, position and end comments. Each block ID should occur once per file. Ambiguous blocks stay visible as source. The plugin never performs a vault-wide rewrite.
+- Existing horizontal offsets are honored. New writing is left-aligned. Vertical position is relative to the page frame. Longer notes push later ones down to avoid overlap.
+- The two plugin IDs have separate settings and hotkeys. The new settings reader understands the old preferences format. To reproduce preferences in a test vault, copy a spare copy of the previous plugin's data.json into the disabled test plugin's folder, then enable it. No preferences are copied automatically.
+- The inline editor uses CodeMirror and Obsidian's Markdown renderer. Third-party editor extensions and autocomplete may differ from the surrounding editor. Password-protected PDFs and OCR are outside the preview's scope.
+- The plugin uses Obsidian's PDF.js runtime and local vault APIs. No telemetry, remote renderer or external database is required. Links or embeds in your Markdown follow Obsidian's usual behavior.
+
+## Build and verify
+
+Use Node.js 24 or later and npm. From this directory run
+
+```sh
+npm ci
+npm run check
+```
+
+The check type-checks the project, builds into `release/margin` and executes the test suite. For a build alone run `npm run build`. The runtime dependencies are provided by Obsidian. The npm PDF.js and canvas packages are for development and testing.
+
+The tests use actual CodeMirror history and PDF.js rendering in a simulated host. The Obsidian application, text formatting, layout measurements, and system print dialog are not exercised by that host. Before a public release, confirm the layout in desktop Obsidian using light and dark themes, resize and zoom on a trackpad, check selectable text, verify saved edits after restarting, and inspect an actual exported PDF.
+
+## Project map
+
+- `src/document.ts` reads and patches the Markdown grammar.
+- `src/paper.ts` shares open PDFs and manages page painting, selection and zoom.
+- `src/writing.ts` handles annotation placement, editing, rendering and history.
+- `src/desk.ts` coordinates page pairs, the divider, focus and full-window behavior.
+- `src/plugin.ts` connects Live Preview, Reading View, export and commands.
+- `src/options.ts` validates settings and supplies the settings tab.
+
+## Background and license
+
+Margin is a fresh implementation of a workflow inspired by [Pagebound Notes](https://github.com/lukasarcher/pagebound-notes). The earlier Margin PDF Notes prototype adapted that project. This implementation uses its own source and retains the prototype's note format for compatibility. The prototype's code and release files are not distributed in this package. See LICENSE for the MIT terms for this source tree.
