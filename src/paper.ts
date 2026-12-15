@@ -26,7 +26,10 @@ interface Request {
 type Slot = { read: Promise<Book>; readers: number; dispose: () => void };
 export class Library {
   private books = new Map<string, Slot>();
-  constructor(private load: () => Promise<API>) {}
+  private readonly load: () => Promise<API>;
+  constructor(load: () => Promise<API>) {
+    this.load = load;
+  }
   acquire(id: string, read: () => Promise<ArrayBuffer>): Request {
     let slot = this.books.get(id);
     if (!slot) {
@@ -84,13 +87,13 @@ export class Sheet {
   private lastWidth = -1;
   private window: Window;
   private page?: PDFPageProxy;
-  constructor(
-    readonly book: Book,
-    readonly number: number,
-    slot: HTMLElement,
-    ratio: number,
-    private printing = false,
-  ) {
+  readonly book: Book;
+  readonly number: number;
+  private printing: boolean;
+  constructor(book: Book, number: number, slot: HTMLElement, ratio: number, printing = false) {
+    this.book = book;
+    this.number = number;
+    this.printing = printing;
     this.window = slot.ownerDocument.defaultView!;
     const box = (this.viewport = slot.ownerDocument.createElement('div'));
     box.className = 'mg-paper';

@@ -78,7 +78,7 @@ function lines(s: string) {
   const regex = /([^\n]*?)(\r?\n|$)/g;
   for (const match of s.matchAll(regex)) {
     if (!match[0]) break;
-    const start = match.index!;
+    const start = match.index;
     rows.push({
       start,
       limit: start + match[1].length,
@@ -190,7 +190,7 @@ function heading(uid: string, split: Split) {
   return '<!-- margin:v1 ' + uid + ' ' + split.side + ' ' + percent + ' -->';
 }
 export function createInsert(path: string, split: Split, id: string = crypto.randomUUID()) {
-  if (/[\r\n\[\]|#]/.test(path)) throw Error('The path cannot be represented by a PDF wikilink.');
+  if (/[\r\n[\]|#]/.test(path)) throw Error('The path cannot be represented by a PDF wikilink.');
   return [heading(id, split), '[[' + path + ']]', last].join('\n\n');
 }
 export type Operation =
@@ -211,8 +211,8 @@ export function patch(s: string, item: Insert, op: Operation): Edit | null {
     let left = 0,
       right = 0;
     const common = Math.min(before.length, insert.length);
-    for (; left < common && before[left] === insert[left]; left++) {}
-    for (; left + right < common && before.at(-1 - right) === insert.at(-1 - right); right++) {}
+    while (left < common && before[left] === insert[left]) left++;
+    while (left + right < common && before.at(-1 - right) === insert.at(-1 - right)) right++;
     return {
       from: r.start + left,
       to: r.limit - right,

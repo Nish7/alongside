@@ -3,7 +3,8 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { createRequire } from 'node:module';
+import { host } from './host.mjs';
+import { createRequire, registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { scan, at, origin, createInsert } from '../src/document.ts';
 const require = createRequire(import.meta.url);
@@ -168,15 +169,28 @@ const api = {
     }
   },
 };
-const js = readFileSync('release/margin/main.js', 'utf8');
-const output = { exports: {} };
-Function(
-  'module',
-  'exports',
-  'require',
-  js,
-)(output, output.exports, (id) => (id === 'obsidian' ? api : require(id)));
-const Alongside = output.exports.default;
+// Load the exact CommonJS bundle with a test-only Obsidian host.
+const bundle = new URL('../release/margin/main.js', import.meta.url);
+const hooks = registerHooks({
+  resolve(id, context, next) {
+    if (id === 'obsidian')
+      return { url: new URL('./host.mjs', import.meta.url).href, shortCircuit: true };
+    return next(id, context);
+  },
+  load(url, context, next) {
+    if (url === bundle.href)
+      return { format: 'commonjs', source: readFileSync(bundle), shortCircuit: true };
+    return next(url, context);
+  },
+});
+Object.assign(host, api);
+const Alongside = (() => {
+  try {
+    return require('../release/margin/main.js').default;
+  } finally {
+    hooks.deregister();
+  }
+})();
 const sample = createInsert('Sample.pdf', { side: 'right', percent: 45 }, 'test-doc');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const waitFor = async (fn) => {
@@ -483,8 +497,11 @@ test('wide PDF widgets can paint beyond the readable column without restyling th
   const { root, close, view } = await setup(sample);
   t.after(close);
   const widget = root.querySelector('.mg-origin');
-  assert.equal(widget.style.getPropertyValue('contain'), 'none');
-  assert.equal(widget.style.getPropertyPriority('contain'), 'important');
+  const sheet = w.document.createElement('style');
+  sheet.textContent = readFileSync('release/margin/styles.css', 'utf8');
+  w.document.head.append(sheet);
+  t.after(() => sheet.remove());
+  assert.equal(w.getComputedStyle(widget).contain, 'none');
   assert.equal(view.contentDOM.style.getPropertyValue('contain'), '');
   assert.equal(view.contentDOM.style.getPropertyValue('width'), '');
 });

@@ -85,9 +85,6 @@ class Inline extends WidgetType {
   toDOM(view: EditorView) {
     const node: Anchor = view.dom.ownerDocument.createElement('div');
     node.className = 'mg-origin';
-    // Obsidian applies paint containment to block widgets. The full-width
-    // layout needs to paint outside the editor's readable line width.
-    node.style.setProperty('contain', 'none', 'important');
     const uid = this.spec.uid;
     const desk = (node[mounted] = this.extension.mount(
       node,
@@ -128,11 +125,12 @@ function live(plugin: Alongside) {
     const file = state.field(editorInfoField, false)?.file;
     if (!file || !state.field(editorLivePreviewField, false)) return Decoration.none;
     const records = scan(state.doc.toString());
-    const memory = heights.get(file) ?? new Map();
+    const memory = heights.get(file) ?? new Map<string, { px: number }>();
     heights.set(file, memory);
     const widgets = records.map((r) => {
-      if (!memory.has(r.uid)) memory.set(r.uid, { px: -1 });
-      const widget = new Inline(plugin, file.path, r, memory.get(r.uid)!);
+      const size = memory.get(r.uid) ?? { px: -1 };
+      memory.set(r.uid, size);
+      const widget = new Inline(plugin, file.path, r, size);
       return Decoration.replace({ block: true, widget }).range(r.start, r.limit);
     });
     return Decoration.set(widgets);

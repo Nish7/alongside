@@ -1,6 +1,7 @@
 /* Only open up ancestors that would crop a wide inline desk. */
 :is(.cm-sizer, .cm-contentContainer, .cm-content, .markdown-preview-section):has(.mg-origin),
-body .markdown-source-view .cm-content > .mg-origin,
+body .markdown-source-view .cm-editor .cm-content > .mg-origin[data-token],
+.cm-content > .mg-origin,
 .markdown-preview-section > :has(> .mg-origin) {
   overflow: visible !important;
   contain: none !important;
