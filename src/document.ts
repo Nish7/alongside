@@ -27,6 +27,7 @@ export interface Insert extends Region, Split {
   reference: Region;
   footer: number;
   leaves: Leaf[];
+  gaps: Leaf[];
   original: string;
   nl: string;
 }
@@ -41,6 +42,8 @@ const last = '<!-- margin:end -->',
 const opening = /^<!-- margin:v1 ([a-z0-9-]+) (left|right) (\d\d) -->$/;
 const reference = /^\[\[([^|#\]\r\n]+)(?:\|[^\]\r\n]+)?\]\]$/;
 const page = /^<!-- margin:note ([1-9]\d*) -->$/;
+// Gap zero precedes the first page. Gap N follows page N.
+const gap = /^<!-- margin:gap (0|[1-9]\d*) -->$/;
 const placement = /^<!-- mp-at:(\d{1,5}),(\d{1,5}) -->$/;
 const excerpt = (s: string, r: Region) => s.slice(r.start, r.limit);
 function parseEntries(raw: string, nl: string): Entry[] | null {
@@ -98,7 +101,8 @@ function readOne(source: string, rows: Line[], i: number, h: RegExpExecArray): I
   const target = link && reference.exec(link.value)?.[1];
   if (!target) return null;
   const leaves: Leaf[] = [];
-  const numbers = new Set<number>();
+  const gaps: Leaf[] = [];
+  const numbers = new Set<string>();
   while (i < rows.length) {
     const row = next();
     if (!row) break;
@@ -116,11 +120,13 @@ function readOne(source: string, rows: Line[], i: number, h: RegExpExecArray): I
         footer: row.start,
         original: source.substring(title.start, row.limit),
         leaves,
+        gaps,
       };
     }
-    const num = Number(page.exec(row.value)?.[1]);
-    if (!Number.isSafeInteger(num) || numbers.has(num)) return null;
-    numbers.add(num);
+    const after = gap.exec(row.value);
+    const num = Number((after ?? page.exec(row.value))?.[1]);
+    if (!Number.isSafeInteger(num) || numbers.has(row.value)) return null;
+    numbers.add(row.value);
     const start = row.after;
     while (i < rows.length && rows[i].value !== finish) {
       if (rows[i].value.startsWith('<!-- margin:')) return null;
@@ -129,9 +135,17 @@ function readOne(source: string, rows: Line[], i: number, h: RegExpExecArray): I
     const closing = rows[i++];
     if (!closing || closing.start <= start) return null;
     const content = { start, limit: rows[i - 2].limit };
-    const entries = parseEntries(excerpt(source, content), nl);
+    const body = excerpt(source, content);
+    if (after && forbidden(body)) return null;
+    const entries = after ? [{ ...origin, body }] : parseEntries(body, nl);
     if (!entries) return null;
-    leaves.push({ number: num, start: row.start, limit: closing.limit, entries, content });
+    (after ? gaps : leaves).push({
+      number: num,
+      start: row.start,
+      limit: closing.limit,
+      entries,
+      content,
+    });
   }
   return null;
 }
@@ -182,6 +196,7 @@ export function createInsert(path: string, split: Split, id: string = crypto.ran
 export type Operation =
   | { type: 'resize'; split: Split }
   | { type: 'detach' }
+  | { type: 'gap'; n: number; value: string; expected: string }
   | { type: 'edit'; n: number; pin: Pin; value: string; expected: string };
 export function at(item: Insert, n: number, pin: Pin) {
   return leaf(item, n)?.entries.find((p) => address(p) === address(pin))?.body ?? '';
@@ -205,23 +220,26 @@ export function patch(s: string, item: Insert, op: Operation): Edit | null {
     };
   }
   if (op.type === 'resize') return replace(item.title, heading(item.uid, op.split));
+  // Stable sorting places a page's annotations before the gap that follows it.
+  const sections = () => [...item.leaves, ...item.gaps].sort((a, b) => a.number - b.number);
   if (op.type === 'detach') {
-    const entries = [...item.leaves]
-      .sort((a, b) => a.number - b.number)
-      .flatMap((l) => [...l.entries].sort(sorted).map((e) => e.body));
+    const entries = sections().flatMap((l) => [...l.entries].sort(sorted).map((e) => e.body));
     return { from: item.start, to: item.limit, insert: entries.join(nl + nl) };
   }
-  const { pin, n, value, expected } = op;
-  if (expected !== at(item, n, pin)) throw Error('This annotation was changed in another editor.');
+  const { n, value, expected } = op;
+  const isGap = op.type === 'gap';
+  const pin = isGap ? origin : op.pin;
+  const current = isGap ? item.gaps.find((g) => g.number === n) : leaf(item, n);
+  const previous = current?.entries.find((e) => address(e) === address(pin))?.body ?? '';
+  if (expected !== previous) throw Error('This annotation was changed in another editor.');
   if (value === expected) return null;
   if (
     forbidden(value) ||
     !Number.isSafeInteger(n) ||
-    n <= 0 ||
+    n < (isGap ? 0 : 1) ||
     [pin.across, pin.down].some((v) => !Number.isInteger(v) || v < 0 || v > 10000)
   )
     throw Error('Invalid location or reserved Margin comment');
-  const current = leaf(item, n);
   const list = (current?.entries ?? []).filter((p) => address(p) !== address(pin));
   if (value) list.push({ ...pin, body: value.replace(/\r?\n/g, nl) });
   if (current && !list.length) {
@@ -237,11 +255,12 @@ export function patch(s: string, item: Insert, op: Operation): Edit | null {
     })
     .join(nl + nl);
   if (current) return replace(current.content, payload);
-  const pos = item.leaves.find((l) => l.number > n)?.start ?? item.footer;
+  const pos = sections().find((l) => l.number > n || (!isGap && l.number === n))?.start ?? item.footer;
+  const marker = isGap ? '<!-- margin:gap ' : '<!-- margin:note ';
   return {
     from: pos,
     to: pos,
-    insert: ['<!-- margin:note ' + n + ' -->', payload, finish, '', ''].join(nl),
+    insert: [marker + n + ' -->', payload, finish, '', ''].join(nl),
   };
 }
 

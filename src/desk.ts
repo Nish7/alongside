@@ -35,6 +35,7 @@ export class Desk extends Component {
   private stack: HTMLElement;
   private grip?: HTMLElement;
   private rows = new Map<number, Row>();
+  private gaps = new Map<number, Column>();
   private current = 1;
   private scale: ResizeObserver;
   private near: IntersectionObserver;
@@ -115,6 +116,8 @@ export class Desk extends Component {
       row.column.destroy();
     }
     this.rows.clear();
+    for (const gap of this.gaps.values()) gap.destroy();
+    this.gaps.clear();
     this.stack.replaceChildren();
     this.unpin?.();
     this.unpin = undefined;
@@ -150,14 +153,28 @@ export class Desk extends Component {
     }
     const count = book?.pdf.numPages ?? 0;
     const pages = Array.from({ length: count }, (_, i) => i + 1);
-    pages.push(
-      ...this.model.leaves
-        .filter((l) => l.number > count)
-        .map((l) => l.number)
-        .sort((a, b) => a - b),
+    // Retain writing even when the linked PDF is missing or has fewer pages.
+    const extra = new Set(
+      [...this.model.leaves, ...this.model.gaps].filter((l) => l.number > count).map((l) => l.number),
     );
+    pages.push(...[...extra].sort((a, b) => a - b));
     const pending: Promise<unknown>[] = [];
     const textByPage = new Map(this.model.leaves.map((l) => [l.number, l.entries]));
+    const between = new Map(this.model.gaps.map((l) => [l.number, l.entries]));
+    const addGap = (n: number) => {
+      const strip = box(this.stack, 'mg-between');
+      strip.dataset.after = String(n);
+      const area = box(strip, 'mg-flow');
+      const column = new Column(this.ctx.app, this.file, n, area, strip, this.writer, true);
+      this.gaps.set(n, column);
+      const entries = between.get(n);
+      if (entries?.length) pending.push(column.sync(entries));
+      if (this.writer)
+        strip.onclick = (e) => {
+          if (e.target === strip) area.click();
+        };
+    };
+    addGap(0);
     for (const n of pages) {
       if (turn !== this.cycle) return;
       const pair = box(this.stack, 'mg-pair');
@@ -183,6 +200,7 @@ export class Desk extends Component {
       if (turn !== this.cycle) return;
       const entries = textByPage.get(n);
       if (entries?.length) pending.push(column.sync(entries));
+      addGap(n);
     }
     await Promise.all(pending);
     if (turn === this.cycle) this.measure();
@@ -192,12 +210,19 @@ export class Desk extends Component {
     this.model = model;
     if (
       old.target !== model.target ||
+      model.gaps.some((g) => !this.gaps.has(g.number)) ||
       (model.leaves.some((l) => !this.rows.has(l.number)) && !!this.rows.size)
     ) {
       this.ready = this.open();
       return;
     }
     if (old.percent !== model.percent || old.side !== model.side) this.columns(model);
+    const prior = new Map(old.gaps.map((g) => [g.number, g.entries[0]?.body]));
+    for (const g of model.gaps) {
+      if (prior.get(g.number) !== g.entries[0]?.body) void this.gaps.get(g.number)?.sync(g.entries);
+      prior.delete(g.number);
+    }
+    for (const n of prior.keys()) void this.gaps.get(n)?.sync([]);
     const before = new Map(old.leaves.map((l) => [l.number, l]));
     const after = new Map(model.leaves.map((l) => [l.number, l]));
     const changed = new Set([...before.keys(), ...after.keys()]);

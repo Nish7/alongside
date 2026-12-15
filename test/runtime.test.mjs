@@ -434,3 +434,47 @@ test('PDF dark mode targets only painted canvases, including after zoom', async 
   for (const node of viewers) node.classList.remove('pdf-dark-mode');
   assert.equal(root.querySelector(match), null);
 });
+
+test('empty lines in all three gaps survive blur, reload and Backspace without moving page pins', async (t) => {
+  const doc = sample.replace(
+    '<!-- margin:end -->',
+    '<!-- margin:note 2 -->\n<!-- mp-at:0,4000 -->\nPinned\n<!-- margin:/note -->\n\n<!-- margin:end -->',
+  );
+  const first = await setup(doc);
+  t.after(first.close);
+  const gaps = first.root.querySelectorAll('.mg-flow');
+  assert.equal(gaps.length, 3);
+  for (const gap of gaps) {
+    gap.click();
+    const el = gap.querySelector('.cm-content');
+    key(el, 'Enter');
+    key(el, 'Enter');
+    key(el, 'Backspace');
+    key(el, 'Escape');
+    await sleep(5);
+    assert.equal(gap.querySelector('.mg-rich').style.minHeight, '2lh');
+  }
+  const stored = first.view.state.doc.toString();
+  const model = scan(stored)[0];
+  assert.deepEqual(
+    model.gaps.map((g) => g.entries[0].body),
+    ['\n', '\n', '\n'],
+  );
+  assert.equal(at(model, 2, { across: 0, down: 4000 }), 'Pinned');
+  const second = await setup(stored);
+  t.after(second.close);
+  for (const gap of second.root.querySelectorAll('.mg-flow')) {
+    assert.equal(gap.querySelector('.mg-rich').style.minHeight, '2lh');
+    gap.click();
+    const child = EditorView.findFromDOM(gap.querySelector('.mg-compose'));
+    child.dispatch({ selection: { anchor: 1 } });
+    key(child.contentDOM, 'Backspace');
+    key(child.contentDOM, 'Escape');
+    await sleep(5);
+  }
+  assert.equal(second.view.state.doc.toString(), doc);
+  assert.ok(undo(second.view));
+  assert.ok(scan(second.view.state.doc.toString())[0].gaps.length);
+  assert.ok(redo(second.view));
+  assert.equal(second.view.state.doc.toString(), doc);
+});

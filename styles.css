@@ -37,23 +37,36 @@ body .markdown-source-view .cm-content > .mg-origin,
 .mg-stack {
   display: flex;
   flex-direction: column;
-  gap: var(--mg-space);
 }
-.mg-pair {
+:is(.mg-pair, .mg-between) {
   display: grid;
   grid-template-columns: minmax(0, var(--mg-left)) minmax(0, var(--mg-right));
   grid-template-areas: 'sheet writing';
   align-items: start;
   gap: var(--mg-gutter);
 }
-.mg-desk[data-paper='right'] .mg-pair {
+.mg-desk[data-paper='right'] :is(.mg-pair, .mg-between) {
   grid-template-areas: 'writing sheet';
+}
+.mg-desk[data-mode='edit'] .mg-between {
+  cursor: text;
+}
+.mg-flow {
+  padding-block: max(0px, (var(--mg-space) - 1lh) / 2);
+  min-height: max(1lh, var(--mg-space));
+  box-sizing: border-box;
+}
+.mg-flow .mg-rich {
+  box-sizing: border-box;
+}
+.mg-flow .mg-rich > p {
+  white-space: pre-wrap;
 }
 .mg-slide {
   grid-area: sheet;
   min-width: 0;
 }
-.mg-column {
+:is(.mg-column, .mg-flow) {
   grid-area: writing;
   display: flow-root;
   min-width: 0;
@@ -65,7 +78,7 @@ body .markdown-source-view .cm-content > .mg-origin,
   --line-height-normal: var(--mg-leading);
   overflow-wrap: anywhere;
 }
-.mg-desk[data-mode='edit'] .mg-column {
+.mg-desk[data-mode='edit'] :is(.mg-column, .mg-flow) {
   cursor: text;
 }
 .mg-writing,
@@ -78,7 +91,7 @@ body .markdown-source-view .cm-content > .mg-origin,
 .mg-rich > :last-child {
   margin-block-end: 0;
 }
-.mg-column .mg-rich :is(p, li, ul, ol) {
+:is(.mg-column, .mg-flow) .mg-rich :is(p, li, ul, ol) {
   line-height: var(--mg-leading);
 }
 .mg-rich :is(iframe, img, table, pre) {
@@ -87,8 +100,8 @@ body .markdown-source-view .cm-content > .mg-origin,
 .mg-rich pre {
   overflow: auto;
 }
-.mg-desk .mg-column .mg-compose,
-.mg-desk .mg-column .mg-compose :is(.cm-content, .cm-scroller, .cm-line) {
+.mg-desk :is(.mg-column, .mg-flow) .mg-compose,
+.mg-desk :is(.mg-column, .mg-flow) .mg-compose :is(.cm-content, .cm-scroller, .cm-line) {
   font-family: inherit;
   font-size: inherit;
   line-height: var(--mg-leading) !important;
@@ -101,10 +114,10 @@ body .markdown-source-view .cm-content > .mg-origin,
   background: transparent;
   outline: none;
 }
-.mg-desk .mg-column .mg-compose .cm-scroller {
+.mg-desk :is(.mg-column, .mg-flow) .mg-compose .cm-scroller {
   overflow: visible;
 }
-.mg-desk .mg-column .mg-compose .cm-content {
+.mg-desk :is(.mg-column, .mg-flow) .mg-compose .cm-content {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -200,7 +213,6 @@ body .markdown-source-view .cm-content > .mg-origin,
   }
   .mg-pair {
     break-inside: avoid;
-    margin-block: var(--mg-space);
   }
   .mg-paper {
     overflow: visible;

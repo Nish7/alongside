@@ -25,6 +25,7 @@ For a 4 KiB page, the offset occupies the low 12 bits.
 
 ## Try the controls
 
+- Click above, between or below the slides. Press Enter to add space and Backspace to remove it. In Vim, press i first.
 - Drag the gap between columns. Right-click it to swap sides.
 - Click a slide and press **F** to fill the window. Press **Esc** to return.
 - Press **+** to zoom in and **0** to fit the slide again.

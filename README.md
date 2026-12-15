@@ -6,7 +6,7 @@ Write directly alongside your lecture slides, research papers and textbooks. Kee
 
 *Margin in Reading View, captured in a browser test environment using the [sample note](Margin%20Demo/Start%20here.md) and [PDF](Margin%20Demo/Memory.pdf).*
 
-**0.4.2 is a desktop development preview.** This is a separate implementation with its own plugin ID, `margin`. It reads the same v1 note format as Margin PDF Notes 0.3.1. No conversion runs when you open a note.
+**0.4.3 is a desktop development preview.** This is a separate implementation with its own plugin ID, `margin`. It reads the same v1 note format as Margin PDF Notes 0.3.1. No conversion runs when you open a note.
 
 ## Try it separately
 
@@ -21,6 +21,10 @@ Keep the two implementations in separate vaults during testing. If you ever swit
 ## Write and navigate
 
 Use **Margin PDF Notes → Insert PDF notes** from the command palette on a blank line and choose a vault PDF. The two columns scroll together. Click at the height of a diagram to begin a note at the left writing margin. Click another empty height for a separate thought. Existing writing opens for editing. Markdown renders on blur. Empty clicks leave the document unchanged.
+
+Click the space above the first slide, between slides or below the last slide to write in the notes column. Press Enter to add a line and Backspace at the beginning of a line to remove the line break. Each following slide moves with its notes. After the last slide, the extra lines extend the document. In Vim, use `i` before typing or use `o`, `O` and `dd` from Normal mode.
+
+New text and spacing in these areas use `margin:gap` sections in the Markdown file. Use version 0.4.3 or later on every device that opens these blocks. Older versions may display the source. Clearing the area, including its blank lines, removes the corresponding section. Existing files are unchanged until edited.
 
 | Action | Result |
 | --- | --- |

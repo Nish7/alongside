@@ -1,7 +1,7 @@
 {
   "name": "obsidian-margin",
   "description": "Write next to the page you are reading.",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "private": true,
   "type": "module",
   "license": "MIT",

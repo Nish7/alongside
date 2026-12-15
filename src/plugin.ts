@@ -54,7 +54,8 @@ function commit(view: EditorView, uid: string, action: Operation) {
       changes: change,
       selection: detach ? { anchor: item.start } : undefined,
       scrollIntoView: detach,
-      userEvent: action.type === 'edit' ? 'input.type' : 'margin.' + action.type,
+      userEvent:
+        action.type === 'edit' || action.type === 'gap' ? 'input.type' : 'margin.' + action.type,
     });
     return true;
   } catch (e) {

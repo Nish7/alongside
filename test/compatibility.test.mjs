@@ -154,3 +154,34 @@ test('shared PDF releases exactly once on last consumer', async () => {
   assert.equal(starts, 1);
   assert.equal(closed, 1);
 });
+
+test('writing before, between and after pages round-trips blank lines and detaches in order', () => {
+  for (const nl of ['\n', '\r\n']) {
+    const initial = raw.replaceAll('\n', nl);
+    let doc = initial;
+    function write(n, value, expected = '') {
+      doc = run(doc, patch(doc, scan(doc)[0], { type: 'gap', n, value, expected }));
+    }
+    write(5, 'After');
+    write(2, '\n\n');
+    write(0, 'Before');
+    const [b] = scan(doc);
+    assert.deepEqual(
+      b.gaps.map((g) => g.number),
+      [0, 2, 5],
+    );
+    assert.equal(b.gaps[1].entries[0].body, nl + nl);
+    assert.deepEqual(
+      b.leaves.map((l) => l.entries),
+      scan(initial)[0].leaves.map((l) => l.entries),
+    );
+    assert.throws(() => write(0, 'stale'));
+    assert.throws(() => write(3, '<!-- margin:end -->'));
+    const plain = run(doc, patch(doc, b, { type: 'detach' }));
+    assert.match(plain, /Before[\s\S]+heading[\s\S]+bottom[\s\S]+After/);
+    write(2, '', nl + nl);
+    write(5, '', 'After');
+    write(0, '', 'Before');
+    assert.equal(doc, initial);
+  }
+});

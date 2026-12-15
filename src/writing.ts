@@ -71,8 +71,10 @@ export class Column {
     readonly area: HTMLElement,
     private slide: HTMLElement,
     private writer?: Writer,
+    private flow = false,
   ) {
     const layout = () => {
+      if (this.flow) return;
       const lineHeight =
         parseFloat(area.ownerDocument.defaultView!.getComputedStyle(area).lineHeight) || 20;
       const width = area.clientWidth;
@@ -95,13 +97,14 @@ export class Column {
     if (!writer) return;
     area.tabIndex = 0;
     area.setAttribute('role', 'group');
-    area.setAttribute('aria-label', 'Write beside page ' + page);
+    area.setAttribute('aria-label', this.label());
     area.onclick = (e) => {
       if (area.ownerDocument.getSelection()?.toString() || !writer) return;
       const target = e.target as HTMLElement;
       if (target.closest('a,button,input,details,textarea,video,.mg-compose')) return;
       const found = Array.from(this.cards.values()).find((item) => item.element.contains(target));
       if (found) this.start(found, e);
+      else if (this.flow) this.start(this.locate(origin), e);
       else if (target === area) {
         const y = e.clientY - area.getBoundingClientRect().top;
         const leading =
@@ -121,6 +124,10 @@ export class Column {
         this.start(this.locate(origin));
       }
     };
+  }
+  private label() {
+    if (!this.flow) return 'Write beside page ' + this.page;
+    return this.page ? 'Write after page ' + this.page : 'Write before the first page';
   }
   readonly arrange: () => void;
   private locate(pin: Pin) {
@@ -150,6 +157,13 @@ export class Column {
     scope.load();
     const fragment = this.area.ownerDocument.createElement('div');
     fragment.className = 'mg-rich';
+    if (this.flow) {
+      // Markdown collapses empty lines. Reserve their height even after blur.
+      const lines = item.value.split('\n');
+      fragment.style.minHeight = lines.length + 'lh';
+      const leading = lines.findIndex((line) => line.trim());
+      if (leading > 0) fragment.style.paddingBlockStart = leading + 'lh';
+    }
     item.element.replaceChildren(fragment);
     try {
       await MarkdownRenderer.render(this.app, item.value, fragment, this.file, scope);
@@ -218,7 +232,7 @@ export class Column {
       extensions: [
         EditorView.editorAttributes.of({ class: 'mg-compose' }),
         EditorView.contentAttributes.of({
-          'aria-label': 'Writing for page ' + this.page,
+          'aria-label': this.label(),
           spellcheck: 'true',
         }),
         EditorView.lineWrapping,
@@ -247,7 +261,12 @@ export class Column {
           const session = this.editing;
           if (!update.docChanged || !session || session.importing || session.item !== item) return;
           const value = update.state.doc.toString();
-          if (writer.commit({ type: 'edit', pin: item.pin, n: this.page, value, expected: item.value }))
+          const change = { n: this.page, value, expected: item.value };
+          if (
+            writer.commit(
+              this.flow ? { type: 'gap', ...change } : { type: 'edit', pin: item.pin, ...change },
+            )
+          )
             item.value = value;
           else
             new Notice(
