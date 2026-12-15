@@ -488,3 +488,49 @@ test('wide PDF widgets can paint beyond the readable column without restyling th
   assert.equal(view.contentDOM.style.getPropertyValue('contain'), '');
   assert.equal(view.contentDOM.style.getPropertyValue('width'), '');
 });
+
+test('arrow navigation uses one editor across gaps and pages without saving empty positions', async (t) => {
+  const { view, root, close } = await setup(sample);
+  t.after(close);
+  root.querySelector('.mg-flow').click();
+  const editor = EditorView.findFromDOM(root.querySelector('.mg-compose'));
+  const el = editor.contentDOM;
+  const move = (direction, label) => {
+    key(el, direction);
+    assert.equal(w.document.activeElement, el);
+    assert.equal(root.querySelectorAll('.mg-compose').length, 1);
+    assert.equal(el.getAttribute('aria-label'), label);
+  };
+  move('ArrowDown', 'Write beside page 1');
+  move('ArrowDown', 'Write after page 1');
+  move('ArrowDown', 'Write beside page 2');
+  move('ArrowUp', 'Write after page 1');
+  move('ArrowUp', 'Write beside page 1');
+  move('ArrowUp', 'Write before the first page');
+  assert.equal(view.state.doc.toString(), sample);
+  assert.equal(undo(view), false);
+});
+
+test('Vim navigation preserves insert mode, motion keys and undo on return', async (t) => {
+  const { view, plugin, root, close } = await setup(sample);
+  t.after(close);
+  plugin.app.vault.getConfig = () => true;
+  root.querySelector('.mg-column').click();
+  const editor = EditorView.findFromDOM(root.querySelector('.mg-compose'));
+  const el = editor.contentDOM;
+  key(el, 'i');
+  editor.dispatch(editor.state.replaceSelection('hello'));
+  key(el, 'ArrowDown');
+  assert.equal(el.getAttribute('aria-label'), 'Write after page 1');
+  assert.ok(!editor.scrollDOM.classList.contains('cm-vimMode'));
+  key(el, 'j');
+  assert.equal(el.getAttribute('aria-label'), 'Write after page 1');
+  key(el, 'Escape');
+  key(el, 'k');
+  assert.equal(editor.state.doc.toString(), 'hello');
+  assert.ok(editor.scrollDOM.classList.contains('cm-vimMode'));
+  key(el, 'u');
+  assert.equal(view.state.doc.toString(), sample);
+  key(el, 'j');
+  assert.equal(el.getAttribute('aria-label'), 'Write after page 1');
+});

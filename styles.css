@@ -232,3 +232,32 @@ body .markdown-source-view .cm-content > .mg-origin,
 .mg-paper:has(> .mg-plane.pdf-dark-mode) {
   background: color-mix(in srgb, black calc(var(--pdf-tdm-invert, 1) * 100%), white);
 }
+
+/* Use the vault's Vim block and insertion caret colors. */
+.mg-desk .mg-compose.cm-focused .cm-vimCursorLayer .cm-fat-cursor {
+  background: var(--interactive-accent, Highlight);
+  color: var(--text-on-accent, HighlightText) !important;
+}
+.mg-desk .mg-compose:not(.cm-focused) .cm-vimCursorLayer .cm-fat-cursor {
+  outline: none;
+}
+.mg-desk .mg-compose .cm-cursor {
+  border-left-color: var(--caret-color, currentColor);
+}
+.mg-desk .mg-compose .cm-content {
+  caret-color: var(--caret-color, auto);
+}
+
+.mg-desk .mg-source {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The surrounding Markdown editor can still be in Vim Normal mode while
+   the nested editor is inserting. Only the inner mode controls this caret. */
+.mg-desk
+  .mg-compose.cm-focused
+  > .cm-scroller:not(.cm-vimMode)
+  > .cm-cursorLayer:not(.cm-vimCursorLayer) {
+  display: block;
+}

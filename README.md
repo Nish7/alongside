@@ -51,6 +51,8 @@ Commands for zoom, fit, full window and removal can be assigned hotkeys. Select 
 
 ## Vim and dark PDFs
 
+Use Up and Down to move line by line through the whole PDF writing area, including wrapped lines, blank space and gaps between pages. Moving the cursor alone leaves your Markdown unchanged. In Vim Normal mode, `j` and `k` cross annotations. The cursor uses your Obsidian theme. Selection and multi-line Vim operations stay within the current annotation.
+
 When Vim key bindings are enabled in Obsidian, click a note to start in Normal mode. Press `i` to insert, Escape to return to Normal, and click outside to finish. Use `u` and Ctrl+R for undo and redo in the active annotation. The surrounding Markdown document keeps its own history. Reopen the annotation after changing the Vim preference. Custom mappings from other plugins do not automatically transfer.
 
 With PDF Toggle Dark Mode enabled, use its existing toggle or theme-following setting. The plugin filters the painted PDF pages. Text selection, writing and print images remain separate. Without that plugin, the pages retain their original colors.
