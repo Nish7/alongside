@@ -1,4 +1,4 @@
-# Margin
+# Margin PDF Notes
 
 Write directly alongside your lecture slides, research papers and textbooks. Keep everything in Markdown.
 
@@ -6,21 +6,21 @@ Write directly alongside your lecture slides, research papers and textbooks. Kee
 
 *Margin in Reading View, captured in a browser test environment using the [sample note](Margin%20Demo/Start%20here.md) and [PDF](Margin%20Demo/Memory.pdf).*
 
-**0.4.0 is a desktop development preview.** This is a separate implementation with its own plugin ID, `margin`. It reads the same v1 note format as Margin PDF Notes 0.3.1. No conversion runs when you open a note.
+**0.4.1 is a desktop development preview.** This is a separate implementation with its own plugin ID, `margin`. It reads the same v1 note format as Margin PDF Notes 0.3.1. No conversion runs when you open a note.
 
 ## Try it separately
 
 1. Clone this repository. With Node.js 24 or later installed, run `npm ci` and `npm run check` from the project root.
 2. Open a copy of the **Margin Demo** folder as a separate vault in Obsidian Desktop.
 3. Copy the built `release/margin` folder into the demo vault’s `.obsidian/plugins/` directory.
-4. In Settings → Community plugins, enable community plugins, refresh the list and enable **Margin**.
+4. In Settings → Community plugins, enable community plugins, refresh the list and enable **Margin PDF Notes**.
 5. Open **Start here** in Live Preview. Click beside the third slide to write your first note.
 
-Keep the two implementations in separate vaults during testing. If you ever switch an existing vault, back it up and disable Margin PDF Notes before enabling Margin. Both plugins recognize the same Markdown ranges.
+Keep the two implementations in separate vaults during testing. If you ever switch an existing vault, back it up and disable the old prototype (`margin-pdf-notes`) before enabling Margin PDF Notes (`margin`). Both plugins recognize the same Markdown ranges.
 
 ## Write and navigate
 
-Use **Margin → Insert PDF notes** from the command palette on a blank line and choose a vault PDF. The two columns scroll together. Click at the height of a diagram to begin a note at the left writing margin. Click another empty height for a separate thought. Existing writing opens for editing. Markdown renders on blur. Empty clicks leave the document unchanged.
+Use **Margin PDF Notes → Insert PDF notes** from the command palette on a blank line and choose a vault PDF. The two columns scroll together. Click at the height of a diagram to begin a note at the left writing margin. Click another empty height for a separate thought. Existing writing opens for editing. Markdown renders on blur. Empty clicks leave the document unchanged.
 
 | Action | Result |
 | --- | --- |
