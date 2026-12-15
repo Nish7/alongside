@@ -2,7 +2,8 @@
   "id": "margin",
   "name": "Alongside",
   "version": "0.5.1",
-  "author": "Alongside contributors",
+  "author": "Nishil Kapadia",
+  "authorUrl": "https://github.com/Nish7",
   "minAppVersion": "1.12.7",
   "isDesktopOnly": true,
   "description": "Write Markdown alongside PDF slides, papers and textbooks. Keep notes aligned with the diagrams and passages they refer to."

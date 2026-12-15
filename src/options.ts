@@ -43,7 +43,7 @@ export function options(input?: Partial<Preferences> | null): Preferences {
 export const startingSplit = (prefs: Preferences): Split => ({ percent: prefs.width, side: prefs.pdf });
 export class Settings extends PluginSettingTab {
   constructor(
-    plugin: Plugin,
+    private readonly plugin: Plugin,
     private prefs: Preferences,
     private commit: () => void,
   ) {
@@ -96,5 +96,9 @@ export class Settings extends PluginSettingTab {
         this.display();
       }),
     );
+    root.createEl('p', {
+      cls: 'setting-item-description',
+      text: 'Alongside by ' + this.plugin.manifest.author,
+    });
   }
 }

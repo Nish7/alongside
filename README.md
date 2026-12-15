@@ -1,5 +1,7 @@
 # Alongside
 
+Created and maintained by [Nishil Kapadia](https://github.com/Nish7).
+
 **Read on one side. Write on the other.**
 
 Write directly alongside your lecture slides, research papers and textbooks. Keep everything in Markdown.

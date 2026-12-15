@@ -30,3 +30,5 @@ For a 4 KiB page, the offset occupies the low 12 bits.
 - Click a slide and press **F** to fill the window. Press **Esc** to return.
 - Press **+** to zoom in and **0** to fit the slide again.
 - Click the PDF in Live Preview and press **Shift+Backspace** to detach it. Undo restores the layout.
+
+Alongside by [Nishil Kapadia](https://github.com/Nish7).

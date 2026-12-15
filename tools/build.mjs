@@ -9,6 +9,7 @@ await build({
   bundle: true,
   banner: {
     js:
+      `/*! ${metadata.name} by ${metadata.author} */\n` +
       '/*! @replit/codemirror-vim and @replit/codemirror-vim-core\n' +
       (await readFile('node_modules/@replit/codemirror-vim/LICENSE', 'utf8')) +
       '*/',
