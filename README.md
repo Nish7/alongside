@@ -73,7 +73,7 @@ npm ci
 npm run check
 ```
 
-The check type-checks the project, builds into `release/margin` and executes the test suite. For a build alone run `npm run build`. Obsidian supplies CodeMirror and PDF.js at runtime. The build bundles the MIT-licensed @replit/codemirror-vim and @replit/codemirror-vim-core packages with their license notice. The npm PDF.js and canvas packages are for development and testing.
+The check runs TypeScript and Obsidian ESLint checks, builds into `release/margin` and executes the test suite. For a build alone run `npm run build`. Obsidian supplies CodeMirror and PDF.js at runtime. The build bundles the MIT-licensed @replit/codemirror-vim and @replit/codemirror-vim-core packages with their license notice. The npm PDF.js and canvas packages are for development and testing.
 
 The tests use actual CodeMirror history and PDF.js rendering in a simulated host. The Obsidian application, text formatting, layout measurements, and system print dialog are not exercised by that host. Before a public release, confirm the layout in desktop Obsidian using light and dark themes, resize and zoom on a trackpad, check selectable text, verify saved edits after restarting, and inspect an actual exported PDF.
 
