@@ -1,7 +1,7 @@
 {
   "name": "obsidian-alongside",
   "description": "Write next to the page you are reading.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "type": "module",
   "license": "MIT",

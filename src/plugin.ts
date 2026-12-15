@@ -85,6 +85,9 @@ class Inline extends WidgetType {
   toDOM(view: EditorView) {
     const node: Anchor = view.dom.ownerDocument.createElement('div');
     node.className = 'mg-origin';
+    // Obsidian applies paint containment to block widgets. The full-width
+    // layout needs to paint outside the editor's readable line width.
+    node.style.setProperty('contain', 'none', 'important');
     const uid = this.spec.uid;
     const desk = (node[mounted] = this.extension.mount(
       node,

@@ -478,3 +478,13 @@ test('empty lines in all three gaps survive blur, reload and Backspace without m
   assert.ok(redo(second.view));
   assert.equal(second.view.state.doc.toString(), doc);
 });
+
+test('wide PDF widgets can paint beyond the readable column without restyling the editor', async (t) => {
+  const { root, close, view } = await setup(sample);
+  t.after(close);
+  const widget = root.querySelector('.mg-origin');
+  assert.equal(widget.style.getPropertyValue('contain'), 'none');
+  assert.equal(widget.style.getPropertyPriority('contain'), 'important');
+  assert.equal(view.contentDOM.style.getPropertyValue('contain'), '');
+  assert.equal(view.contentDOM.style.getPropertyValue('width'), '');
+});
