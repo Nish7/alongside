@@ -6,9 +6,9 @@ Created and maintained by [Nishil Kapadia](https://github.com/Nish7).
 
 Write directly alongside your lecture slides, research papers and textbooks. Keep everything in Markdown.
 
-![Alongside showing two virtual memory slides on the left and Markdown notes aligned with each diagram on the right](docs/alongside.png)
+![The first page of Attention Is All You Need centered between two columns of notes in a white theme](docs/attention-first-page.png)
 
-*Alongside in Reading View, captured in a browser test environment using the [sample note](Alongside%20Demo/Start%20here.md) and [PDF](Alongside%20Demo/Memory.pdf).*
+*The first page of Attention Is All You Need with a summary on the left and reading questions on the right.*
 
 ## Install
 
@@ -35,8 +35,6 @@ The sample uses *Ten simple rules for structuring papers* by Brett Mensh and Kon
 ### Attention Is All You Need
 
 The [Transformer reading template](Alongside%20Demo/Research%20Paper/Attention%20Is%20All%20You%20Need%20-%20Reading%20notes.md) starts on the paper's first page with the main contribution and a reading guide. Later pages trace the encoder and decoder, work through scaled dot-product attention, and interpret the translation results. Each page pairs explanations with questions you can answer as you read.
-
-![The first page of Attention Is All You Need centered between two columns of notes in a white theme](docs/attention-first-page.png)
 
 Save the [original arXiv PDF](https://arxiv.org/pdf/1706.03762v7#page=1) as `Attention Is All You Need.pdf` beside the template, then open the note in Live Preview.
 
