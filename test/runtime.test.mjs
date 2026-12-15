@@ -176,7 +176,7 @@ Function(
   'require',
   js,
 )(output, output.exports, (id) => (id === 'obsidian' ? api : require(id)));
-const Margin = output.exports.default;
+const Alongside = output.exports.default;
 const sample = createInsert('Sample.pdf', { side: 'right', percent: 45 }, 'test-doc');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const waitFor = async (fn) => {
@@ -191,7 +191,7 @@ const key = (el, key, mods = {}) =>
 async function setup(doc, exists = true) {
   const root = w.document.createElement('div');
   w.document.body.append(root);
-  const plugin = new Margin();
+  const plugin = new Alongside();
   plugin.app = {
     vault: {
       readBinary: async () => makePdf(),

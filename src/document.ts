@@ -1,4 +1,4 @@
-// Lossless reader for the Margin v1 on-disk grammar. Offsets are JS UTF-16.
+// Lossless reader for the Alongside v1 on-disk grammar. Offsets are JS UTF-16.
 // The caller applies one range edit. There is no document serializer or migration.
 export interface Split {
   side: 'left' | 'right';
@@ -239,7 +239,7 @@ export function patch(s: string, item: Insert, op: Operation): Edit | null {
     n < (isGap ? 0 : 1) ||
     [pin.across, pin.down].some((v) => !Number.isInteger(v) || v < 0 || v > 10000)
   )
-    throw Error('Invalid location or reserved Margin comment');
+    throw Error('Invalid location or reserved Alongside comment');
   const list = (current?.entries ?? []).filter((p) => address(p) !== address(pin));
   if (value) list.push({ ...pin, body: value.replace(/\r?\n/g, nl) });
   if (current && !list.length) {

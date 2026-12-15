@@ -1,26 +1,28 @@
-# Margin PDF Notes
+# Alongside
+
+**Read on one side. Write on the other.**
 
 Write directly alongside your lecture slides, research papers and textbooks. Keep everything in Markdown.
 
-![Margin showing two virtual memory slides on the left and Markdown notes aligned with each diagram on the right](docs/margin.png)
+![Alongside showing two virtual memory slides on the left and Markdown notes aligned with each diagram on the right](docs/alongside.png)
 
-*Margin in Reading View, captured in a browser test environment using the [sample note](Margin%20Demo/Start%20here.md) and [PDF](Margin%20Demo/Memory.pdf).*
+*Alongside in Reading View, captured in a browser test environment using the [sample note](Alongside%20Demo/Start%20here.md) and [PDF](Alongside%20Demo/Memory.pdf).*
 
-**0.4.3 is a desktop development preview.** This is a separate implementation with its own plugin ID, `margin`. It reads the same v1 note format as Margin PDF Notes 0.3.1. No conversion runs when you open a note.
+**Upgrading from Margin PDF Notes?** Alongside keeps the plugin ID `margin` so your notes, settings and shortcuts carry over. No conversion is required. For a manual update, replace `main.js`, `manifest.json` and `styles.css` in `.obsidian/plugins/margin/` with the files from the [latest release](https://github.com/Nish7/alongside/releases/latest). Keep `data.json` and reload Obsidian.
 
 ## Try it separately
 
 1. Clone this repository. With Node.js 24 or later installed, run `npm ci` and `npm run check` from the project root.
-2. Open a copy of the **Margin Demo** folder as a separate vault in Obsidian Desktop.
+2. Open a copy of the **Alongside Demo** folder as a separate vault in Obsidian Desktop.
 3. Copy the built `release/margin` folder into the demo vault’s `.obsidian/plugins/` directory.
-4. In Settings → Community plugins, enable community plugins, refresh the list and enable **Margin PDF Notes**.
+4. In Settings → Community plugins, enable community plugins, refresh the list and enable **Alongside**.
 5. Open **Start here** in Live Preview. Click beside the third slide to write your first note.
 
-Keep the two implementations in separate vaults during testing. If you ever switch an existing vault, back it up and disable the old prototype (`margin-pdf-notes`) before enabling Margin PDF Notes (`margin`). Both plugins recognize the same Markdown ranges.
+Keep the two implementations in separate vaults during testing. If you ever switch an existing vault, back it up and disable the old prototype (`margin-pdf-notes`) before enabling Alongside (`margin`). Both plugins recognize the same Markdown ranges.
 
 ## Write and navigate
 
-Use **Margin PDF Notes → Insert PDF notes** from the command palette on a blank line and choose a vault PDF. The two columns scroll together. Click at the height of a diagram to begin a note at the left writing margin. Click another empty height for a separate thought. Existing writing opens for editing. Markdown renders on blur. Empty clicks leave the document unchanged.
+Use **Alongside → Insert PDF notes** from the command palette on a blank line and choose a vault PDF. The two columns scroll together. Click at the height of a diagram to begin a note at the left writing margin. Click another empty height for a separate thought. Existing writing opens for editing. Markdown renders on blur. Empty clicks leave the document unchanged.
 
 Click the space above the first slide, between slides or below the last slide to write in the notes column. Press Enter to add a line and Backspace at the beginning of a line to remove the line break. Each following slide moves with its notes. After the last slide, the extra lines extend the document. In Vim, use `i` before typing or use `o`, `O` and `dd` from Normal mode.
 
@@ -84,4 +86,4 @@ The tests use actual CodeMirror history and PDF.js rendering in a simulated host
 
 ## Background and license
 
-Margin is a fresh implementation of a workflow inspired by [Pagebound Notes](https://github.com/lukasarcher/pagebound-notes). The earlier Margin PDF Notes prototype adapted that project. This implementation uses its own source and retains the prototype's note format for compatibility. The prototype's code and release files are not distributed in this package. See LICENSE for the MIT terms for this source tree.
+Alongside is a fresh implementation of a workflow inspired by [Pagebound Notes](https://github.com/lukasarcher/pagebound-notes). The earlier Margin PDF Notes prototype adapted that project. This implementation uses its own source and retains the prototype's note format for compatibility. The prototype's code and release files are not distributed in this package. See LICENSE for the MIT terms for this source tree.

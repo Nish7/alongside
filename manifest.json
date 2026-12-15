@@ -1,9 +1,9 @@
 {
   "id": "margin",
-  "name": "Margin PDF Notes",
-  "version": "0.4.3",
-  "author": "Margin contributors",
+  "name": "Alongside",
+  "version": "0.5.0",
+  "author": "Alongside contributors",
   "minAppVersion": "1.12.7",
   "isDesktopOnly": true,
-  "description": "Read PDFs and write Markdown next to each page. Place notes at the height of a diagram or passage."
+  "description": "Write Markdown alongside PDF slides, papers and textbooks. Keep notes aligned with the diagrams and passages they refer to."
 }

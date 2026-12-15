@@ -239,7 +239,7 @@ export class Column {
         useVim ? [vim(), history(), drawSelection()] : [],
         EditorState.transactionFilter.of((tr) => {
           if (!tr.docChanged || !forbidden(tr.newDoc.toString())) return tr;
-          new Notice('That line is reserved for Margin. Indent it to use it as an example.');
+          new Notice('That line is reserved for Alongside. Indent it to use it as an example.');
           return [];
         }),
         keymap.of([
@@ -270,7 +270,7 @@ export class Column {
             item.value = value;
           else
             new Notice(
-              'Margin could not save this change. Copy your text before leaving the editor.',
+              'Alongside could not save this change. Copy your text before leaving the editor.',
               8000,
             );
         }),

@@ -64,12 +64,12 @@ function commit(view: EditorView, uid: string, action: Operation) {
   }
 }
 
-const mounted = Symbol('margin');
+const mounted = Symbol('alongside');
 type Anchor = HTMLElement & { [mounted]?: Desk };
 
 class Inline extends WidgetType {
   constructor(
-    private extension: Margin,
+    private extension: Alongside,
     private file: string,
     private spec: Insert,
     private size: { px: number },
@@ -119,7 +119,7 @@ class Inline extends WidgetType {
   }
 }
 
-function live(plugin: Margin) {
+function live(plugin: Alongside) {
   const heights = new WeakMap<TFile, Map<string, { px: number }>>();
   function ranges(state: EditorState) {
     const file = state.field(editorInfoField, false)?.file;
@@ -153,7 +153,7 @@ function live(plugin: Margin) {
   return marks;
 }
 
-export default class Margin extends Plugin {
+export default class Alongside extends Plugin {
   private env!: Context;
   private focused?: Desk;
   private open = new Set<Desk>();
