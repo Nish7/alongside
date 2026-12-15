@@ -1,11 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createInsert, scan, at, patch, origin, pinForClick } from '../src/document.ts';
-import { build } from 'esbuild';
-const [mod] = (await build({ entryPoints: ['src/paper.ts'], write: false, format: 'esm' })).outputFiles;
-const { magnification, transformZoom, Library } = await import(
-  'data:text/javascript;base64,' + Buffer.from(mod.contents).toString('base64')
-);
+import { magnification, transformZoom, Library } from '../src/paper.ts';
 
 const line = (uid, side = 'right', w = 45) => '<!-- margin:v1 ' + uid + ' ' + side + ' ' + w + ' -->';
 const raw = [

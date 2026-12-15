@@ -48,9 +48,10 @@ export function align(
     for (let i = row.first; i <= row.last; i++) {
       const block = cm.lineBlockAt(state.doc.line(i).from);
       const parts = block.type;
-      height += Array.isArray(parts)
-        ? parts.reduce((sum, p) => sum + (p.type === BlockType.Text ? p.height : 0), 0)
-        : block.height;
+      height +=
+        typeof parts !== 'number'
+          ? parts.reduce((sum, p) => sum + (p.type === BlockType.Text ? p.height : 0), 0)
+          : block.height;
     }
     return { ...row, height: height || cm.defaultLineHeight, region: resolve(row.place), start: 0 };
   });

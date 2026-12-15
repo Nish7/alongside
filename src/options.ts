@@ -29,13 +29,14 @@ const ranges: [Exclude<keyof Preferences, 'wide' | 'pdf'>, string, number, numbe
   ['spacing', 'Space between pages', 4, 80, 2, ' px'],
   ['gap', 'Space between columns', 12, 60, 2, ' px'],
 ];
-export function options(input?: Partial<Preferences> | null): Preferences {
+export function options(input?: unknown): Preferences {
   const saved = { ...initial };
-  if (!input) return saved;
-  if (input.pdf === 'left' || input.pdf === 'center') saved.pdf = input.pdf;
-  if (input.wide === false) saved.wide = false;
+  if (!input || typeof input !== 'object') return saved;
+  const values = input as Record<string, unknown>;
+  if (values.pdf === 'left' || values.pdf === 'center') saved.pdf = values.pdf;
+  if (values.wide === false) saved.wide = false;
   for (const [key, , min, max] of ranges) {
-    const n = input[key];
+    const n = values[key];
     if (typeof n === 'number' && Number.isFinite(n)) saved[key] = Math.max(min, Math.min(max, n));
   }
   return saved;

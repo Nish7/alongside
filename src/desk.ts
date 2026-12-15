@@ -293,7 +293,10 @@ export class Desk extends Component {
       this.ready = this.open();
       return;
     }
-    this.syncOther(old);
+    void Promise.all(this.syncOther(old)).catch((error: unknown) => {
+      console.error('Alongside could not refresh the second margin', error);
+      new Notice('Could not refresh the second margin. Reopen the note to reload it.');
+    });
     const prior = new Map(old.gaps.map((g) => [g.number, g.entries[0]?.body]));
     for (const g of model.gaps) {
       if (prior.get(g.number) !== g.entries[0]?.body) void this.gaps.get(g.number)?.sync(g.entries);

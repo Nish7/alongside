@@ -42,7 +42,7 @@ function mapLines(old: Place[], tr: Transaction) {
     if (at === end && insert.lines === 1) return;
     // A linewise delete consumes the newline *before* the next
     // surviving line. That line must keep its own page and pin.
-    const lines: Place[] = Array(insert.lines).fill(old[at]);
+    const lines: Place[] = new Array<Place>(insert.lines).fill(old[at]);
     if (end - at === insert.lines - 1) {
       for (let i = 0; i < insert.lines; i++) lines[i] = old[at + i];
     } else if (
