@@ -32,10 +32,16 @@ Object.assign(globalThis, {
   Element: w.Element,
   getComputedStyle: w.getComputedStyle.bind(w),
 });
+w.createEl = (tag) => w.document.createElement(tag);
+w.createDiv = () => w.createEl('div');
+w.createSpan = () => w.createEl('span');
+Object.defineProperty(w.Node.prototype, 'win', {
+  get() {
+    return (this.ownerDocument ?? this).defaultView;
+  },
+});
 w.Node.prototype.createEl = function (tag) {
-  const element = this.ownerDocument.createElement(tag);
-  this.appendChild(element);
-  return element;
+  return this.appendChild(this.win.createEl(tag));
 };
 w.Node.prototype.createDiv = function () {
   return this.createEl('div');

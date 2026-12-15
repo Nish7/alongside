@@ -95,9 +95,9 @@ export class Sheet {
     this.number = number;
     this.printing = printing;
     this.window = slot.ownerDocument.defaultView!;
-    const box = (this.viewport = slot.ownerDocument.createDocumentFragment().createDiv());
+    const box = (this.viewport = slot.win.createDiv());
     box.className = 'mg-paper';
-    this.plane = slot.ownerDocument.createDocumentFragment().createDiv();
+    this.plane = slot.win.createDiv();
     // PDF Toggle Dark Mode observes PDF.js viewers and styles their painted layer.
     this.plane.className = printing ? 'mg-plane' : 'mg-plane pdfViewer';
     box.append(this.plane);
@@ -234,7 +234,7 @@ export class Sheet {
       if (!this.lastWidth && !this.printing) return;
       const width = this.printing ? 1500 : this.lastWidth * this.resolution;
       const viewport = page.getViewport({ scale: width / bounds.width });
-      const target = doc.createDocumentFragment().createDiv();
+      const target = doc.win.createDiv();
       target.className = 'mg-bitmap';
       cssSize(target, viewport.width, viewport.height);
       const quality = Math.min(
@@ -242,7 +242,7 @@ export class Sheet {
         4608 / Math.max(viewport.width, viewport.height),
         Math.sqrt(9000000 / viewport.width / viewport.height),
       );
-      const canvas = doc.createDocumentFragment().createEl('canvas');
+      const canvas = doc.win.createEl('canvas');
       canvas.width = Math.max(1, Math.round(viewport.width * quality));
       canvas.height = Math.max(1, Math.round(viewport.height * quality));
       const ctx = canvas.getContext('2d')!;
@@ -257,7 +257,7 @@ export class Sheet {
       if (!valid()) return;
       this.task = undefined;
       if (this.printing) {
-        const image = doc.createDocumentFragment().createEl('img');
+        const image = doc.win.createEl('img');
         image.alt = 'PDF page ' + this.number;
         image.src = canvas.toDataURL('image/png');
         await image.decode();
@@ -268,7 +268,7 @@ export class Sheet {
       target.append(canvas);
       this.plane.replaceChildren(target);
       this.size();
-      const text = doc.createDocumentFragment().createDiv();
+      const text = doc.win.createDiv();
       text.className = 'textLayer mg-ink';
       text.style.setProperty('--scale-factor', String(viewport.scale));
       text.style.setProperty('--user-unit', String(page.userUnit || 1));

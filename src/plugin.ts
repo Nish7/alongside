@@ -19,6 +19,15 @@ import type { Writer } from './writing.ts';
 import { Desk, type Context, type Tool, type Mode } from './desk.ts';
 import { options, startingSplit, Settings } from './options.ts';
 
+// Obsidian installs its global DOM helpers on every editor window.
+declare global {
+  interface Window {
+    createDiv: typeof createDiv;
+    createSpan: typeof createSpan;
+    createEl: typeof createEl;
+  }
+}
+
 class Choose extends FuzzySuggestModal<TFile> {
   choose?: (f: TFile) => void;
   getItems() {
@@ -85,7 +94,7 @@ class Inline extends WidgetType {
     return previous.file === this.file && previous.spec.original === this.spec.original;
   }
   toDOM(view: EditorView) {
-    const node: Anchor = view.dom.ownerDocument.createDocumentFragment().createDiv();
+    const node: Anchor = view.dom.win.createDiv();
     node.className = 'mg-origin';
     const uid = this.spec.uid;
     const desk = (node[mounted] = this.extension.mount(
@@ -270,7 +279,7 @@ export default class Alongside extends Plugin {
         el.classList.add('mg-consumed');
         return;
       }
-      const outlet = el.ownerDocument.createDocumentFragment().createDiv();
+      const outlet = el.win.createDiv();
       outlet.className = 'mg-origin';
       el.replaceChildren(outlet);
       const owner = new MarkdownRenderChild(outlet);
@@ -281,7 +290,7 @@ export default class Alongside extends Plugin {
       await view.ready;
       return;
     }
-    const output = el.ownerDocument.createDocumentFragment().createDiv();
+    const output = el.win.createDiv();
     output.className = 'mg-output';
     const title = el.querySelector(':scope > h1');
     el.replaceChildren(...(title ? [title] : []), output);

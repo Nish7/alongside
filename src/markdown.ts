@@ -7,7 +7,7 @@ import { GFM, parser } from '@lezer/markdown';
 const markdown = parser.configure(GFM);
 class Bullet extends WidgetType {
   toDOM(view: EditorView) {
-    const dot = view.dom.ownerDocument.createDocumentFragment().createSpan();
+    const dot = view.dom.win.createSpan();
     dot.className = 'mg-bullet';
     dot.textContent = '•';
     return dot;

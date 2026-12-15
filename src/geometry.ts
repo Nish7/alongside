@@ -14,7 +14,7 @@ class Space extends WidgetType {
     return b.size === this.size;
   }
   toDOM(view: EditorView) {
-    const node = view.dom.ownerDocument.createDocumentFragment().createDiv();
+    const node = view.dom.win.createDiv();
     node.className = 'mg-space';
     node.style.height = this.size + 'px';
     return node;
