@@ -22,6 +22,24 @@ In Obsidian, open **Settings → Community plugins → Browse**, search for **Al
 4. In Settings → Community plugins, enable community plugins, refresh the list and enable **Alongside**.
 5. Open **Start here** in Live Preview. Click beside the third slide to write your first note.
 
+### Centered research paper template
+
+Open **Research Paper → Paper reading notes** in the demo vault. The PDF opens in the center, with summaries on the left and questions and next steps on the right. Scroll to page 5 to see the notes alongside Figure 1.
+
+![An open-access paper centered between two columns of Markdown notes, with summaries on the left and questions on the right](docs/centered-research-paper.png)
+
+To try it in your own vault, save the [Markdown template](Alongside%20Demo/Research%20Paper/Paper%20reading%20notes.md) and [companion PDF](Alongside%20Demo/Research%20Paper/Structuring%20papers.pdf) in the same vault folder. The template includes instructions for reusing it with another paper.
+
+The sample uses *Ten simple rules for structuring papers* by Brett Mensh and Konrad Kording under the Creative Commons Attribution license. [Article and license](https://doi.org/10.1371/journal.pcbi.1005619)
+
+### Attention Is All You Need
+
+The [Transformer reading template](Alongside%20Demo/Research%20Paper/Attention%20Is%20All%20You%20Need%20-%20Reading%20notes.md) starts on the paper's first page with the main contribution and a reading guide. Later pages trace the encoder and decoder, work through scaled dot-product attention, and interpret the translation results. Each page pairs explanations with questions you can answer as you read.
+
+![The first page of Attention Is All You Need centered between two columns of notes in a white theme](docs/attention-first-page.png)
+
+Save the [original arXiv PDF](https://arxiv.org/pdf/1706.03762v7#page=1) as `Attention Is All You Need.pdf` beside the template, then open the note in Live Preview.
+
 ## Write and navigate
 
 Use **Alongside → Insert PDF notes** from the command palette on a blank line and choose a vault PDF. The PDF and notes scroll together. Click at the height of a diagram to begin a note at the left writing margin. Click another empty height for a separate thought. Existing writing opens for editing. Type `- ` to see a bullet immediately. Headings, emphasis, inline code, links and strikethrough have live styling. Formatting markers fade out when the cursor leaves the line. Obsidian renders the full Markdown when you leave the margin. Empty clicks leave the document unchanged.

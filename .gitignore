@@ -3,3 +3,6 @@ release
 .DS_Store
 data.json
 Alongside Demo/.obsidian/
+
+# Download the arXiv original separately for the Transformer reading template.
+/Alongside Demo/Research Paper/Attention Is All You Need.pdf
