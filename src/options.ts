@@ -58,7 +58,7 @@ export class Settings extends PluginSettingTab {
     root.replaceChildren();
     const setting = (name: string) => new Setting(root).setName(name);
     const p = this.prefs;
-    setting('New PDFs').setHeading();
+    new Setting(root).setName('New PDFs').setHeading();
     setting('PDF position').addDropdown((d) =>
       d
         .addOptions({ right: 'Right', left: 'Left', center: 'Center' })
@@ -70,7 +70,7 @@ export class Settings extends PluginSettingTab {
     );
     for (const [key, label, min, max, step, unit] of ranges) {
       if (key === 'lineHeight') {
-        setting('Appearance').setHeading();
+        new Setting(root).setName('Appearance').setHeading();
         setting('Use the full pane width')
           .setDesc('Keep the usual line length for surrounding Markdown.')
           .addToggle((t) =>
