@@ -10,9 +10,11 @@ Write directly alongside your lecture slides, research papers and textbooks. Kee
 
 *Alongside in Reading View, captured in a browser test environment using the [sample note](Alongside%20Demo/Start%20here.md) and [PDF](Alongside%20Demo/Memory.pdf).*
 
-**Upgrading from Margin PDF Notes?** Alongside keeps the plugin ID `margin` so your notes, settings and shortcuts carry over. No conversion is required. For a manual update, replace `main.js`, `manifest.json` and `styles.css` in `.obsidian/plugins/margin/` with the files from the [latest release](https://github.com/Nish7/alongside/releases/latest). Keep `data.json` and reload Obsidian.
+## Install
 
-## Try it separately
+In Obsidian, open **Settings → Community plugins → Browse**, search for **Alongside**, then install and enable it. [Alongside in the Community directory](https://community.obsidian.md/plugins/margin)
+
+## Try the demo vault
 
 1. Clone this repository. With Node.js 24 or later installed, run `npm ci` and `npm run check` from the project root.
 2. Open a copy of the **Alongside Demo** folder as a separate vault in Obsidian Desktop.
@@ -20,7 +22,23 @@ Write directly alongside your lecture slides, research papers and textbooks. Kee
 4. In Settings → Community plugins, enable community plugins, refresh the list and enable **Alongside**.
 5. Open **Start here** in Live Preview. Click beside the third slide to write your first note.
 
-Keep the two implementations in separate vaults during testing. If you ever switch an existing vault, back it up and disable the old prototype (`margin-pdf-notes`) before enabling Alongside (`margin`). Both plugins recognize the same Markdown ranges.
+### Centered research paper template
+
+Open **Research Paper → Paper reading notes** in the demo vault. The PDF opens in the center, with summaries on the left and questions and next steps on the right. Scroll to page 5 to see the notes alongside Figure 1.
+
+![An open-access paper centered between two columns of Markdown notes, with summaries on the left and questions on the right](docs/centered-research-paper.png)
+
+To try it in your own vault, save the [Markdown template](Alongside%20Demo/Research%20Paper/Paper%20reading%20notes.md) and [companion PDF](Alongside%20Demo/Research%20Paper/Structuring%20papers.pdf) in the same vault folder. The template includes instructions for reusing it with another paper.
+
+The sample uses *Ten simple rules for structuring papers* by Brett Mensh and Konrad Kording under the Creative Commons Attribution license. [Article and license](https://doi.org/10.1371/journal.pcbi.1005619)
+
+### Attention Is All You Need
+
+The [Transformer reading template](Alongside%20Demo/Research%20Paper/Attention%20Is%20All%20You%20Need%20-%20Reading%20notes.md) starts on the paper's first page with the main contribution and a reading guide. Later pages trace the encoder and decoder, work through scaled dot-product attention, and interpret the translation results. Each page pairs explanations with questions you can answer as you read.
+
+![The first page of Attention Is All You Need centered between two columns of notes in a white theme](docs/attention-first-page.png)
+
+Save the [original arXiv PDF](https://arxiv.org/pdf/1706.03762v7#page=1) as `Attention Is All You Need.pdf` beside the template, then open the note in Live Preview.
 
 ## Write and navigate
 
@@ -32,13 +50,9 @@ In Live Preview, focus the PDF and press **C**, or run **Alongside → Toggle ce
 
 Existing notes stay on their side. Click at any height on the opposite side to start a separate note. Drag either divider to resize both margins equally. Press **C** again with the page focused to return to two columns. The second margin appears below the original notes for each page. Centering again restores both sides.
 
-Use Alongside 0.6.0 or newer on devices that open centered notes. Older versions can show the raw Markdown when the header contains `center` or the note contains `margin:other-note` or `margin:other-gap` sections. Opening an existing note does not convert it.
-
 ### Spacing and shortcuts
 
 Click the space above the first slide, between slides or below the last slide to write in the notes column. Press Enter to add a line and Backspace at the beginning of a line to remove the line break. Each following slide moves with its notes. After the last slide, the extra lines extend the document. In Vim, use `i` before typing or use `o`, `O` and `dd` from Normal mode.
-
-New text and spacing in these areas use `margin:gap` sections in the Markdown file. Use version 0.4.3 or later on every device that opens these blocks. Older versions may display the source. Clearing the area, including its blank lines, removes the corresponding section. Existing files are unchanged until edited.
 
 | Action | Result |
 | --- | --- |
@@ -84,12 +98,11 @@ When Vim key bindings are enabled in Obsidian, click a note to start in Normal m
 
 With PDF Toggle Dark Mode enabled, use its existing toggle or theme-following setting. The plugin filters the painted PDF pages. Text selection, writing and print images remain separate. Without that plugin, the pages retain their original colors.
 
-## Compatibility
+## File format and compatibility
 
 - The PDF remains a vault wikilink. Page numbers refer to physical PDF order. Replacing a file with reordered slides may change what an annotation refers to.
-- In Source mode, retain the `margin:v1`, page, position and end comments. Each block ID should occur once per file. Ambiguous blocks stay visible as source. The plugin never performs a vault-wide rewrite.
-- Existing horizontal offsets are honored. New writing is left-aligned. Vertical position is relative to the page frame. Longer notes push later ones down to avoid overlap.
-- The two plugin IDs have separate settings and hotkeys. The new settings reader understands the old preferences format. To reproduce preferences in a test vault, copy a spare copy of the previous plugin's data.json into the disabled test plugin's folder, then enable it. No preferences are copied automatically.
+- In Source mode, keep Alongside's HTML comments and give each PDF block a unique ID within the note.
+- New writing is left-aligned. Vertical position is relative to the page frame. Longer notes push later ones down to avoid overlap.
 - The inline editor uses CodeMirror and Obsidian's Markdown renderer. Third-party editor extensions and autocomplete may differ from the surrounding editor. Password-protected PDFs and OCR are outside the preview's scope.
 - The plugin uses Obsidian's PDF.js runtime and local vault APIs. No telemetry, remote renderer or external database is required. Links or embeds in your Markdown follow Obsidian's usual behavior.
 
@@ -118,6 +131,6 @@ The tests use actual CodeMirror history and PDF.js rendering in a simulated host
 - `src/plugin.ts` connects Live Preview, Reading View, export and commands.
 - `src/options.ts` validates settings and supplies the settings tab.
 
-## Background and license
+## Credits and license
 
-Alongside is a fresh implementation of a workflow inspired by [Pagebound Notes](https://github.com/lukasarcher/pagebound-notes). The earlier Margin PDF Notes prototype adapted that project. This implementation uses its own source and retains the prototype's note format for compatibility. The prototype's code and release files are not distributed in this package. See LICENSE for the MIT terms for this source tree.
+Alongside is inspired by [Pagebound Notes](https://github.com/lukasarcher/pagebound-notes) and distributed under the [MIT License](LICENSE).
