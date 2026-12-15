@@ -2,7 +2,7 @@
 
 Created and maintained by [Nishil Kapadia](https://github.com/Nish7).
 
-**Read on one side. Write on the other.**
+**Read a PDF and write in either margin.**
 
 Write directly alongside your lecture slides, research papers and textbooks. Keep everything in Markdown.
 
@@ -24,7 +24,17 @@ Keep the two implementations in separate vaults during testing. If you ever swit
 
 ## Write and navigate
 
-Use **Alongside → Insert PDF notes** from the command palette on a blank line and choose a vault PDF. The two columns scroll together. Click at the height of a diagram to begin a note at the left writing margin. Click another empty height for a separate thought. Existing writing opens for editing. Markdown renders on blur. Empty clicks leave the document unchanged.
+Use **Alongside → Insert PDF notes** from the command palette on a blank line and choose a vault PDF. The PDF and notes scroll together. Click at the height of a diagram to begin a note at the left writing margin. Click another empty height for a separate thought. Existing writing opens for editing. Type `- ` to see a bullet immediately. Headings, emphasis, inline code, links and strikethrough have live styling. Formatting markers fade out when the cursor leaves the line. Obsidian renders the full Markdown when you leave the margin. Empty clicks leave the document unchanged.
+
+### Center the PDF
+
+In Live Preview, focus the PDF and press **C**, or run **Alongside → Toggle centered PDF with notes on both sides**. To start new PDFs this way, choose **Settings → Alongside → PDF position → Center**.
+
+Existing notes stay on their side. Click at any height on the opposite side to start a separate note. Drag either divider to resize both margins equally. Press **C** again with the page focused to return to two columns. The second margin appears below the original notes for each page. Centering again restores both sides.
+
+Use Alongside 0.6.0 or newer on devices that open centered notes. Older versions can show the raw Markdown when the header contains `center` or the note contains `margin:other-note` or `margin:other-gap` sections. Opening an existing note does not convert it.
+
+### Spacing and shortcuts
 
 Click the space above the first slide, between slides or below the last slide to write in the notes column. Press Enter to add a line and Backspace at the beginning of a line to remove the line break. Each following slide moves with its notes. After the last slide, the extra lines extend the document. In Vim, use `i` before typing or use `o`, `O` and `dd` from Normal mode.
 
@@ -32,6 +42,7 @@ New text and spacing in these areas use `margin:gap` sections in the Markdown fi
 
 | Action | Result |
 | --- | --- |
+| C with a PDF focused or Shift+Enter on a divider | Toggle centered layout |
 | Drag the gap | Adjust the entire block from 20% to 80% notes width |
 | Right-click the gap | Swap sides |
 | Double-click the gap | Reset the split to 50% |
@@ -45,15 +56,27 @@ New text and spacing in these areas use `margin:gap` sections in the Markdown fi
 | Shift+Backspace or Shift+Delete with a PDF focused in Live Preview | Detach the PDF, keeping the writing in page order and the file in the vault |
 | Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z | Undo or redo through the parent note |
 | Cmd/Ctrl+B or I | Wrap the selection in bold or italic Markdown |
+| Tab or Shift+Tab in a list | Indent or outdent the item |
 | Enter in a list | Continue a bullet, task or numbered item |
 
-Commands for zoom, fit, full window and removal can be assigned hotkeys. Select a page first. Settings control the initial split and side, available width, font size, line height, paragraph spacing and the two gaps. Surrounding Markdown keeps its own width and typography. The preview supports Reading View and includes a print renderer for Obsidian PDF export.
+Commands for centering, zoom, fit, full window and removal can be assigned hotkeys. Select a page first. Settings control the initial split and side, available width, font size, line height, paragraph spacing and the two gaps. Surrounding Markdown keeps its own width and typography. The preview supports Reading View and includes a print renderer for Obsidian PDF export.
 
 ## Vim and dark PDFs
 
-Use Up and Down to move line by line through the whole PDF writing area, including wrapped lines, blank space and gaps between pages. Moving the cursor alone leaves your Markdown unchanged. In Vim Normal mode, `j` and `k` cross annotations. The cursor uses your Obsidian theme. Selection and multi-line Vim operations stay within the current annotation.
+Each side of a PDF is one continuous editor. Use Up and Down or `j` and `k` to cross notes, page gaps and pages. Click at any unused height to start a new note. Vertical space used to align existing text with a slide stays out of copied text. Empty gaps and empty pages each have a writable line.
 
-When Vim key bindings are enabled in Obsidian, click a note to start in Normal mode. Press `i` to insert, Escape to return to Normal, and click outside to finish. Use `u` and Ctrl+R for undo and redo in the active annotation. The surrounding Markdown document keeps its own history. Reopen the annotation after changing the Vim preference. Custom mappings from other plugins do not automatically transfer.
+Use `V` followed by `j`, `k` or `G` to select lines. Use `y` to copy, `d` to delete, and `u` to undo, including across pages. Shift+Arrow selections work without Vim. In centered view each side has its own selection. PDF links and placement markers stay outside the editable text.
+
+| Keys | Motion |
+| --- | --- |
+| Ctrl+D / Ctrl+U | Half a window down / up |
+| Ctrl+F / Ctrl+B or Page Down / Page Up | One window down / up with two lines of overlap |
+| Ctrl+E / Ctrl+Y | Scroll down / up one line |
+| `gg` / `G` | Beginning / end of the PDF writing area |
+| `H` / `M` / `L` | Top / middle / bottom of the visible area |
+| `zt` / `zz` / `zb` | Place the cursor line near the top / center / bottom of the window |
+
+When Vim key bindings are enabled in Obsidian, click a note to start in Normal mode. Press `i` to insert, Escape to return to Normal, and click outside to finish. Use `u` and Ctrl+R for undo and redo across the active margin. The surrounding Markdown document keeps its own history. Reopen the annotation after changing the Vim preference. Custom mappings from other plugins do not automatically transfer.
 
 With PDF Toggle Dark Mode enabled, use its existing toggle or theme-following setting. The plugin filters the painted PDF pages. Text selection, writing and print images remain separate. Without that plugin, the pages retain their original colors.
 
@@ -83,7 +106,10 @@ The tests use actual CodeMirror history and PDF.js rendering in a simulated host
 
 - `src/document.ts` reads and patches the Markdown grammar.
 - `src/paper.ts` shares open PDFs and manages page painting, selection and zoom.
-- `src/writing.ts` handles annotation placement, editing, rendering and history.
+- `src/writing.ts` coordinates the active margin and rendered previews.
+- `src/lane.ts` tracks the page and position of each line through edits and undo.
+- `src/geometry.ts` aligns the editor with the PDF and handles viewport motions.
+- `src/markdown.ts` renders Markdown while typing.
 - `src/desk.ts` coordinates page pairs, the divider, focus and full-window behavior.
 - `src/plugin.ts` connects Live Preview, Reading View, export and commands.
 - `src/options.ts` validates settings and supplies the settings tab.

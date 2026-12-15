@@ -248,9 +248,11 @@ body .markdown-source-view .cm-content > .mg-origin,
   caret-color: var(--caret-color, auto);
 }
 
-.mg-desk .mg-source {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.mg-desk .mg-compose.cm-editor .cm-scroller .cm-selectionBackground {
+  background-color: var(
+    --text-selection,
+    color-mix(in srgb, var(--interactive-accent, Highlight) 32%, transparent)
+  ) !important;
 }
 
 /* The surrounding Markdown editor can still be in Vim Normal mode while
@@ -260,4 +262,80 @@ body .markdown-source-view .cm-content > .mg-origin,
   > .cm-scroller:not(.cm-vimMode)
   > .cm-cursorLayer:not(.cm-vimCursorLayer) {
   display: block;
+}
+
+.mg-compose .mg-bullet {
+  color: var(--list-marker-color, currentColor);
+  font-weight: 700;
+}
+.mg-compose .mg-md-strong {
+  font-weight: var(--bold-weight, 700);
+}
+.mg-compose .mg-md-em {
+  font-style: italic;
+}
+.mg-compose .mg-md-strike {
+  text-decoration: line-through;
+}
+.mg-compose .mg-md-heading {
+  font-weight: 700;
+  font-size: 1.15em;
+}
+.mg-compose .mg-md-link,
+.mg-compose .mg-md-task {
+  color: var(--link-color, var(--interactive-accent));
+}
+.mg-compose .mg-md-code {
+  font-family: var(--font-monospace, monospace);
+  background: var(--code-background);
+}
+.mg-compose .mg-md-quote,
+.mg-compose .mg-md-syntax {
+  color: var(--text-muted);
+}
+
+.mg-desk[data-centered] :is(.mg-pair, .mg-between) {
+  grid-template-columns: minmax(0, var(--mg-wing)) minmax(0, var(--mg-middle)) minmax(0, var(--mg-wing));
+  grid-template-areas: 'other sheet writing';
+}
+.mg-desk[data-centered][data-paper='right'] :is(.mg-pair, .mg-between) {
+  grid-template-areas: 'writing sheet other';
+}
+.mg-desk[data-centered] [data-other] {
+  grid-area: other;
+}
+.mg-desk:not([data-centered]) [data-other]:empty {
+  display: none;
+}
+.mg-desk:not([data-centered]) [data-other]:not(:empty) {
+  grid-row: 2;
+  border-block-start: 1px solid var(--background-modifier-border, currentColor);
+}
+
+/* One continuous editing surface on the active side of the PDF. */
+.mg-stack {
+  position: relative;
+}
+.mg-editing > .mg-writing {
+  display: none;
+}
+.mg-column.mg-editing {
+  min-height: var(--mg-occupied, 0px);
+}
+.mg-flow.mg-editing {
+  min-height: max(1lh, var(--mg-space), var(--mg-occupied, 0px));
+}
+.mg-desk .mg-stack .mg-editing > .mg-compose {
+  position: absolute !important;
+  z-index: 1;
+  top: 0;
+  left: var(--mg-x, 0px);
+  width: var(--mg-width, 100%);
+}
+.mg-desk .mg-stack .mg-editing > .mg-compose .cm-line {
+  padding-inline-start: var(--mg-indent, 0px) !important;
+  box-sizing: border-box;
+}
+.mg-compose .mg-space {
+  cursor: text;
 }

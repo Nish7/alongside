@@ -2,7 +2,7 @@ import { PluginSettingTab, Setting, type Plugin } from 'obsidian';
 import type { Split } from './document.ts';
 
 export interface Preferences {
-  pdf: 'right' | 'left';
+  pdf: 'right' | 'left' | 'center';
   width: number;
   wide: boolean;
   gap: number;
@@ -32,7 +32,7 @@ const ranges: [Exclude<keyof Preferences, 'wide' | 'pdf'>, string, number, numbe
 export function options(input?: Partial<Preferences> | null): Preferences {
   const saved = { ...initial };
   if (!input) return saved;
-  if (input.pdf === 'left') saved.pdf = 'left';
+  if (input.pdf === 'left' || input.pdf === 'center') saved.pdf = input.pdf;
   if (input.wide === false) saved.wide = false;
   for (const [key, , min, max] of ranges) {
     const n = input[key];
@@ -40,7 +40,10 @@ export function options(input?: Partial<Preferences> | null): Preferences {
   }
   return saved;
 }
-export const startingSplit = (prefs: Preferences): Split => ({ percent: prefs.width, side: prefs.pdf });
+export const startingSplit = (prefs: Preferences): Split =>
+  prefs.pdf === 'center'
+    ? { percent: prefs.width, side: 'right', centered: true }
+    : { percent: prefs.width, side: prefs.pdf };
 export class Settings extends PluginSettingTab {
   constructor(
     private readonly plugin: Plugin,
@@ -55,12 +58,12 @@ export class Settings extends PluginSettingTab {
     const setting = (name: string) => new Setting(root).setName(name);
     const p = this.prefs;
     setting('New PDFs').setHeading();
-    setting('Place the PDF on the').addDropdown((d) =>
+    setting('PDF position').addDropdown((d) =>
       d
-        .addOptions({ right: 'Right', left: 'Left' })
+        .addOptions({ right: 'Right', left: 'Left', center: 'Center' })
         .setValue(p.pdf)
         .onChange((v) => {
-          p.pdf = v === 'left' ? 'left' : 'right';
+          p.pdf = v === 'left' || v === 'center' ? v : 'right';
           this.commit();
         }),
     );

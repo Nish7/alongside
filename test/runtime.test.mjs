@@ -26,6 +26,7 @@ Object.assign(globalThis, {
   MutationObserver: w.MutationObserver,
   HTMLElement: w.HTMLElement,
   Node: w.Node,
+  Text: w.Text,
   Window: w.Window,
   Element: w.Element,
   getComputedStyle: w.getComputedStyle.bind(w),
@@ -66,6 +67,7 @@ w.HTMLElement.prototype.scrollTo = function (x, y) {
   this.scrollLeft = x;
   this.scrollTop = y;
 };
+w.document.elementFromPoint = () => null;
 w.Range.prototype.getClientRects = () => [];
 w.Range.prototype.getBoundingClientRect = () => new w.DOMRect(0, 0, 0, 0);
 Object.defineProperties(w.HTMLElement.prototype, {
@@ -81,8 +83,18 @@ Object.defineProperties(w.HTMLElement.prototype, {
   },
 });
 const { EditorView } = require('@codemirror/view');
-const { StateField } = require('@codemirror/state');
+const { StateField, EditorSelection } = require('@codemirror/state');
 const { history, undo, redo } = require('@codemirror/commands');
+// jsdom has no caret geometry. Model an unwrapped line per row for
+// CodeMirror's pixel-based up/down primitive in the keyboard tests.
+function unwrapped(cm) {
+  cm.moveVertically = (range, forward) => {
+    const doc = cm.state.doc;
+    const line = doc.lineAt(range.head);
+    const next = doc.line(Math.max(1, Math.min(doc.lines, line.number + (forward ? 1 : -1))));
+    return EditorSelection.cursor(Math.min(next.to, next.from + range.head - line.from));
+  };
+}
 function makePdf() {
   const ops = '0 0 1 rg 0 0 300 200 re f\n';
   const objects = [
@@ -253,16 +265,17 @@ test('a lower annotation saves to the parent, survives blur, undo, redo and deta
   col.dispatchEvent(new w.MouseEvent('click', { bubbles: true, clientX: 452, clientY: 210 }));
   const cm = EditorView.findFromDOM(col.querySelector('.mg-compose'));
   assert.notEqual(cm, view);
-  cm.dispatch({ changes: { from: 0, insert: 'First' } });
-  cm.dispatch({ changes: { from: 5, insert: ' note' } });
+  cm.dispatch(cm.state.replaceSelection('First'));
+  cm.dispatch(cm.state.replaceSelection(' note'));
   const content = () => view.state.doc.toString();
   const saved = content();
   assert.equal(at(scan(saved)[0], 1, { across: 0, down: 5000 }), 'First note');
-  assert.equal(col.querySelector('.mg-writing').style.marginBlockStart, '200px');
+
   const page = root.querySelector('.mg-paper');
   page.focus();
   await sleep(5);
   assert.equal(col.querySelector('.mg-rich').textContent, 'First note');
+  assert.equal(col.querySelector('.mg-writing').style.marginBlockStart, '200px');
   assert.ok(undo(view));
   assert.ok(redo(view));
   assert.equal(content(), saved);
@@ -319,7 +332,7 @@ test('existing cells load, typing stays flush left even when clicked far right, 
   cell.dispatchEvent(new w.MouseEvent('click', { clientX: 560, clientY: 310, bubbles: true }));
   const cm = EditorView.findFromDOM(cell.querySelector('.mg-compose'));
   assert.equal(view.state.doc.toString(), old);
-  cm.dispatch({ changes: { from: 0, insert: 'Lower' } });
+  cm.dispatch(cm.state.replaceSelection('Lower'));
   root.querySelector('.mg-paper').focus();
   await sleep(5);
   const saved = view.state.doc.toString();
@@ -352,9 +365,9 @@ test('active editing supports bullet continuation, emphasis, and parent undo', a
   const child = EditorView.findFromDOM(root.querySelector('.mg-compose'));
   child.dispatch(child.state.replaceSelection('- one'));
   key(child.contentDOM, 'Enter');
-  assert.equal(child.state.doc.toString(), '- one\n- ');
+  assert.equal(child.state.doc.toString(), '\n- one\n- \n\n\n');
   child.dispatch(child.state.replaceSelection('two'));
-  child.dispatch({ selection: { anchor: 8, head: 11 } });
+  child.dispatch({ selection: { anchor: 9, head: 12 } });
   key(
     child.contentDOM,
     'b',
@@ -362,7 +375,10 @@ test('active editing supports bullet continuation, emphasis, and parent undo', a
   );
   assert.equal(at(scan(view.state.doc.toString())[0], 1, origin), '- one\n- **two**');
   assert.equal(undo(view), true);
-  assert.equal(child.state.doc.toString(), at(scan(view.state.doc.toString())[0], 1, origin));
+  assert.equal(
+    child.state.doc.toString(),
+    '\n' + at(scan(view.state.doc.toString())[0], 1, origin) + '\n\n\n',
+  );
 });
 test('normal edits above a block rebase all subsequent annotation writes', async (t) => {
   const { root, view, close } = await setup('A\n\n' + sample + '\n\nB');
@@ -376,7 +392,7 @@ test('normal edits above a block rebase all subsequent annotation writes', async
   assert.ok(view.state.doc.toString().endsWith('\n\nB'));
 });
 
-test('Vim follows the vault preference and edits only the focused annotation', async (t) => {
+test('Vim follows the vault preference and retains normal editing commands', async (t) => {
   const { view, root, close, plugin } = await setup(sample);
   t.after(close);
   let enabled = true;
@@ -467,7 +483,12 @@ test('empty lines in all three gaps survive blur, reload and Backspace without m
     assert.equal(gap.querySelector('.mg-rich').style.minHeight, '2lh');
     gap.click();
     const child = EditorView.findFromDOM(gap.querySelector('.mg-compose'));
-    child.dispatch({ selection: { anchor: 1 } });
+    child.dispatch({
+      selection: {
+        anchor: child.state.doc.line([...second.root.querySelectorAll('.mg-flow')].indexOf(gap) * 2 + 2)
+          .from,
+      },
+    });
     key(child.contentDOM, 'Backspace');
     key(child.contentDOM, 'Escape');
     await sleep(5);
@@ -489,17 +510,50 @@ test('wide PDF widgets can paint beyond the readable column without restyling th
   assert.equal(view.contentDOM.style.getPropertyValue('width'), '');
 });
 
+function writingName(el) {
+  const id = el.getAttribute('aria-labelledby');
+  const area = el.closest('.mg-desk').querySelector('[role=group][aria-labelledby="' + id + '"]');
+  assert.ok(area);
+  for (const target of [area, el]) {
+    assert.equal(target.hasAttribute('aria-label'), false);
+    assert.equal(target.hasAttribute('title'), false);
+  }
+
+  assert.equal(area.getAttribute('aria-labelledby'), id);
+  const name = el.ownerDocument.getElementById(id);
+  assert.ok(name?.hidden);
+  return name.textContent;
+}
+
+test('writing areas have accessible names without hover tooltips', async (t) => {
+  const { root, close } = await setup(sample);
+  t.after(close);
+  const areas = [...root.querySelectorAll('.mg-column, .mg-flow')];
+  const ids = areas.map((area) => area.getAttribute('aria-labelledby'));
+  assert.equal(new Set(ids).size, areas.length);
+  for (const area of areas) {
+    assert.ok(writingName(area).startsWith('Write '));
+    assert.ok(area.matches(':empty'));
+  }
+  areas[1].click();
+  const cm = EditorView.findFromDOM(areas[1].querySelector('.mg-compose'));
+  assert.equal(writingName(cm.contentDOM), 'Write beside page 1');
+  cm.dispatch(cm.state.replaceSelection('test'));
+  assert.equal(writingName(cm.contentDOM), 'Write beside page 1');
+});
+
 test('arrow navigation uses one editor across gaps and pages without saving empty positions', async (t) => {
   const { view, root, close } = await setup(sample);
   t.after(close);
   root.querySelector('.mg-flow').click();
   const editor = EditorView.findFromDOM(root.querySelector('.mg-compose'));
   const el = editor.contentDOM;
+  unwrapped(editor);
   const move = (direction, label) => {
     key(el, direction);
     assert.equal(w.document.activeElement, el);
     assert.equal(root.querySelectorAll('.mg-compose').length, 1);
-    assert.equal(el.getAttribute('aria-label'), label);
+    assert.equal(writingName(el), label);
   };
   move('ArrowDown', 'Write beside page 1');
   move('ArrowDown', 'Write after page 1');
@@ -518,19 +572,215 @@ test('Vim navigation preserves insert mode, motion keys and undo on return', asy
   root.querySelector('.mg-column').click();
   const editor = EditorView.findFromDOM(root.querySelector('.mg-compose'));
   const el = editor.contentDOM;
+  unwrapped(editor);
   key(el, 'i');
   editor.dispatch(editor.state.replaceSelection('hello'));
   key(el, 'ArrowDown');
-  assert.equal(el.getAttribute('aria-label'), 'Write after page 1');
+  assert.equal(writingName(el), 'Write after page 1');
   assert.ok(!editor.scrollDOM.classList.contains('cm-vimMode'));
   key(el, 'j');
-  assert.equal(el.getAttribute('aria-label'), 'Write after page 1');
+  assert.equal(writingName(el), 'Write after page 1');
   key(el, 'Escape');
   key(el, 'k');
-  assert.equal(editor.state.doc.toString(), 'hello');
+  assert.equal(editor.state.doc.toString(), '\nhello\n\n\n');
   assert.ok(editor.scrollDOM.classList.contains('cm-vimMode'));
   key(el, 'u');
   assert.equal(view.state.doc.toString(), sample);
   key(el, 'j');
-  assert.equal(el.getAttribute('aria-label'), 'Write after page 1');
+  assert.equal(writingName(el), 'Write after page 1');
+});
+
+test('live bullets keep Markdown source, continue on Enter and skip fenced code', async (t) => {
+  const { view, root, close } = await setup(sample);
+  t.after(close);
+  root.querySelector('.mg-column').click();
+  const editor = EditorView.findFromDOM(root.querySelector('.mg-compose'));
+  editor.dispatch(editor.state.replaceSelection('- **one**'));
+  assert.equal(editor.dom.querySelector('.mg-md-strong').textContent, '**one**');
+  key(editor.contentDOM, 'Enter');
+  assert.equal(editor.dom.querySelectorAll('.mg-bullet').length, 2);
+  assert.equal(at(scan(view.state.doc.toString())[0], 1, origin), '- **one**\n- ');
+  key(editor.contentDOM, 'Enter');
+  assert.equal(at(scan(view.state.doc.toString())[0], 1, origin), '- **one**\n');
+  editor.dispatch(editor.state.replaceSelection('\n~~~\n- literal'));
+  key(editor.contentDOM, 'Enter');
+  assert.equal(editor.dom.querySelectorAll('.mg-bullet').length, 1);
+  assert.ok(at(scan(view.state.doc.toString())[0], 1, origin).endsWith('- literal\n'));
+});
+
+test('center command keeps the PDF mounted, both margins survive reload and detach', async (t) => {
+  const first = await setup(sample);
+  t.after(first.close);
+  const { root, view, plugin } = first;
+  const pdf = root.querySelector('.mg-paper');
+  pdf.focus();
+  assert.ok(plugin.commands.center.checkCallback(false));
+  assert.equal(root.querySelector('.mg-paper'), pdf);
+  const put = async (selector, text) => {
+    const col = root.querySelector(selector);
+    col.click();
+    const editor = EditorView.findFromDOM(col.querySelector('.mg-compose'));
+    editor.dispatch(editor.state.replaceSelection(text));
+    pdf.focus();
+    await sleep(5);
+  };
+  await put('.mg-column', 'original');
+  await put('.mg-column[data-other]', 'opposite');
+  await put('.mg-flow[data-other]', 'before');
+  key(root.querySelectorAll('.mg-rule')[1], 'ArrowLeft');
+  const saved = view.state.doc.toString();
+  const [model] = scan(saved);
+  assert.equal(model.percent, 46);
+  assert.equal(model.centered, true);
+  assert.equal(at(model, 1, origin), 'original');
+  assert.equal(model.otherLeaves[0].entries[0].body, 'opposite');
+  const second = await setup(saved);
+  t.after(second.close);
+  const page = second.root.querySelector('.mg-paper');
+  page.focus();
+  key(page, 'c');
+  assert.equal(second.root.querySelector('.mg-desk').hasAttribute('data-centered'), false);
+  assert.match(second.root.querySelector('.mg-column[data-other]').textContent, /opposite/);
+  key(second.root.querySelector('.mg-rule'), 'Enter', { shiftKey: true });
+  assert.equal(second.view.state.doc.toString(), saved);
+  key(page, 'Backspace', { shiftKey: true });
+  assert.equal(second.view.state.doc.toString(), 'before\n\noriginal\n\nopposite');
+});
+
+test('Vim half-page motions scroll the parent and stay on the second side without editing', async (t) => {
+  const { root, plugin, view, close } = await setup(sample);
+  t.after(close);
+  plugin.app.vault.getConfig = () => true;
+  key(root.querySelector('.mg-paper'), 'c');
+  const before = view.state.doc.toString();
+  const lanes = [...root.querySelectorAll('[data-other]')];
+  Object.defineProperty(view.scrollDOM, 'scrollHeight', { value: 1600 });
+  for (const [index, element] of lanes.entries()) {
+    element.getBoundingClientRect = () =>
+      new w.DOMRect(0, index * 180 - view.scrollDOM.scrollTop, 300, 180);
+  }
+  lanes[0].click();
+  const cm = EditorView.findFromDOM(lanes[0].querySelector('.mg-compose'));
+  cm.coordsAtPos = (pos) => new w.DOMRect(0, pos * 200 - view.scrollDOM.scrollTop, 1, 20);
+  cm.posAtCoords = ({ y }) => Math.round((y + view.scrollDOM.scrollTop) / 200);
+  key(cm.contentDOM, 'd', { ctrlKey: true });
+  assert.equal(view.scrollDOM.scrollTop, 200);
+  assert.equal(cm.state.selection.main.head, 1);
+  assert.equal(writingName(cm.contentDOM), writingName(lanes[1]));
+  key(cm.contentDOM, 'u', { ctrlKey: true });
+  assert.equal(view.scrollDOM.scrollTop, 0);
+  assert.equal(cm.state.selection.main.head, 0);
+  assert.equal(writingName(cm.contentDOM), writingName(lanes[0]));
+  key(cm.contentDOM, 'G', { shiftKey: true });
+  assert.equal(cm.state.selection.main.head, 4);
+  assert.equal(writingName(cm.contentDOM), writingName(lanes.at(-1)));
+  key(cm.contentDOM, 'g');
+  key(cm.contentDOM, 'g');
+  assert.equal(cm.state.selection.main.head, 0);
+  assert.equal(writingName(cm.contentDOM), writingName(lanes[0]));
+  assert.equal(view.state.doc.toString(), before);
+});
+
+const mixed = sample.replace(
+  '<!-- margin:end -->',
+  [
+    '<!-- margin:note 1 -->',
+    'alpha',
+    '',
+    '<!-- mp-at:0,6000 -->',
+    'beta',
+    '<!-- margin:/note -->',
+    '',
+    '<!-- margin:gap 1 -->',
+    'between',
+    '<!-- margin:/note -->',
+    '',
+    '<!-- margin:note 2 -->',
+    '<!-- mp-at:0,4500 -->',
+    'gamma',
+    '<!-- margin:/note -->',
+    '',
+    '<!-- margin:end -->',
+  ].join('\n'),
+);
+
+test('Visual line operations cross pins, gaps and pages and undo restores exact placement', async (t) => {
+  const { root, view, close, plugin } = await setup(mixed);
+  t.after(close);
+  plugin.app.vault.getConfig = () => true;
+  root.querySelector('.mg-column .mg-rich').click();
+  const cm = EditorView.findFromDOM(root.querySelector('.mg-compose'));
+  unwrapped(cm);
+  const play = (keys) => {
+    for (const k of keys) key(cm.contentDOM, k);
+  };
+  const source = () => view.state.doc.toString();
+  assert.equal(cm.state.doc.toString(), '\nalpha\nbeta\nbetween\ngamma\n');
+  play('0V3j');
+  assert.equal(
+    cm.state.sliceDoc(cm.state.selection.main.from, cm.state.selection.main.to),
+    'alpha\nbeta\nbetween\ngamma',
+  );
+  play('d');
+  assert.equal(source(), sample);
+  play('u');
+  assert.equal(source(), mixed);
+  key(cm.contentDOM, 'r', { ctrlKey: true });
+  assert.equal(source(), sample);
+  play('u');
+  assert.equal(source(), mixed);
+  play('ggjdj');
+  assert.equal(scan(source())[0].leaves.length, 1);
+  assert.equal(at(scan(source())[0], 2, { across: 0, down: 4500 }), 'gamma');
+  assert.equal(scan(source())[0].gaps[0].entries[0].body, 'between');
+  play('u');
+  assert.equal(source(), mixed);
+});
+test('a cross-page replace is one parent undo and preserves untouched Markdown', async (t) => {
+  const { root, view, close } = await setup(mixed);
+  t.after(close);
+  root.querySelector('.mg-rich').click();
+  const cm = EditorView.findFromDOM(root.querySelector('.mg-compose'));
+  const { doc } = cm.state;
+  cm.dispatch({ selection: { anchor: doc.line(2).from + 2, head: doc.line(5).from + 3 } });
+  cm.dispatch(cm.state.replaceSelection('X'));
+  const after = scan(view.state.doc.toString())[0];
+  assert.equal(at(after, 1, origin), 'alXma');
+  assert.equal(after.gaps.length, 0);
+  assert.equal(after.leaves.length, 1);
+  assert.ok(undo(view));
+  assert.equal(view.state.doc.toString(), mixed);
+  assert.equal(cm.state.doc.toString(), doc.toString());
+});
+
+test('a linewise delete retains the following pin, even after a second edit and undo', async (t) => {
+  const { root, view, close, plugin } = await setup(mixed);
+  t.after(close);
+  plugin.app.vault.getConfig = () => true;
+  root.querySelector('.mg-rich').click();
+  const cm = EditorView.findFromDOM(root.querySelector('.mg-compose'));
+  const press = (k) => key(cm.contentDOM, k);
+  press('d');
+  press('d');
+  const surviving = () => at(scan(view.state.doc.toString())[0], 1, { across: 0, down: 6000 });
+  assert.equal(surviving(), 'beta');
+  press('A');
+  cm.dispatch(cm.state.replaceSelection('!'));
+  press('Escape');
+  assert.equal(surviving(), 'beta!');
+  press('u');
+  assert.equal(surviving(), 'beta');
+  press('u');
+  assert.equal(view.state.doc.toString(), mixed);
+});
+
+test('an unfinished code fence cannot turn off bullets on the next page', async (t) => {
+  const { root, close } = await setup(mixed.replace('alpha', '~~~').replace('gamma', '- **gamma**'));
+  t.after(close);
+  root.querySelector('.mg-rich').click();
+  const cm = EditorView.findFromDOM(root.querySelector('.mg-compose'));
+  assert.equal(cm.dom.querySelectorAll('.mg-bullet').length, 1);
+  assert.equal(cm.dom.querySelector('.mg-md-strong').textContent, 'gamma');
+  cm.dispatch({ selection: { anchor: cm.state.doc.line(5).from } });
+  assert.equal(cm.dom.querySelector('.mg-md-strong').textContent, '**gamma**');
 });

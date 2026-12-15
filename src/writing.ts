@@ -1,7 +1,18 @@
+import {
+  placement,
+  placementHistory,
+  project,
+  segments,
+  writes,
+  type Place,
+  type Piece,
+} from './lane.ts';
+import { align, alignment, connectScrolling } from './geometry.ts';
+import { liveMarkdown, listIndent, listPrefix } from './markdown.ts';
 import { EditorView, keymap, drawSelection } from '@codemirror/view';
-import { EditorState, EditorSelection, Transaction } from '@codemirror/state';
+import { EditorState, EditorSelection } from '@codemirror/state';
 import { defaultKeymap, history, redo, undo } from '@codemirror/commands';
-import { getCM, Vim, vim } from '@replit/codemirror-vim';
+import { vim } from '@replit/codemirror-vim';
 import { Component, MarkdownRenderer, Notice, type App } from 'obsidian';
 import {
   address,
@@ -33,9 +44,9 @@ function delimit(mark: string) {
 function nextItem(editor: EditorView) {
   const cursor = editor.state.selection.main;
   const row = editor.state.doc.lineAt(cursor.head);
-  if (!cursor.empty || cursor.head !== row.to) return false;
-  const parts = /^(\s*)(\d+[.)]|[*+-])\s+(?:\[[ xX]\]\s+)?/.exec(row.text);
-  if (!parts) return false;
+  if (!cursor.empty || editor.state.selection.ranges.length !== 1) return false;
+  const parts = listPrefix(editor);
+  if (!parts || cursor.head < row.from + parts[0].length) return false;
   if (parts[0].length === row.length) editor.dispatch({ changes: { from: row.from, to: row.to } });
   else {
     const bullet = parts[2].replace(/^\d+/, (n) => String(Number(n) + 1));
@@ -52,32 +63,36 @@ interface Annotation {
   render?: Component;
 }
 interface Session {
-  item: Annotation;
   cm: EditorView;
-  importing: boolean;
-  goal?: number;
-  visited: WeakMap<Annotation, EditorState>;
-  previews: Map<Annotation, Column>;
+  lane: Column[];
+  stack: HTMLElement;
+  saving: boolean;
+  failed: boolean;
+  frame?: number;
+  owner: Column;
 }
 
-// Reuse a single focused editor when travelling vertically through a PDF.
-// Empty positions are temporary until the user actually changes the text.
 const columns = new WeakMap<Element, Column>();
 export class Column {
   private cards = new Map<number, Annotation>();
   private editing?: Session;
   private watcher: ResizeObserver;
+  private readonly accessibleName?: HTMLElement;
   private stopped = false;
   constructor(
     private app: App,
     private file: string,
     private page: number,
     readonly area: HTMLElement,
-    private slide: HTMLElement,
+    readonly slide: HTMLElement,
     private writer?: Writer,
-    private flow = false,
+    readonly flow = false,
   ) {
     const layout = () => {
+      if (this.editing) {
+        this.schedule(this.editing);
+        return;
+      }
       if (this.flow) return;
       const lineHeight =
         parseFloat(area.ownerDocument.defaultView!.getComputedStyle(area).lineHeight) || 20;
@@ -100,10 +115,17 @@ export class Column {
     this.arrange = layout;
     if (!writer) return;
     columns.set(area, this);
-    area.addEventListener('keydown', this.vertical, true);
+
     area.tabIndex = 0;
     area.setAttribute('role', 'group');
-    area.setAttribute('aria-label', this.label());
+    // Obsidian displays aria-label as a tooltip. Reference a hidden name
+    // instead, outside the column so empty writing areas stay empty.
+    const name = (this.accessibleName = area.ownerDocument.createElement('span'));
+    name.hidden = true;
+    name.id = 'mg-writing-' + crypto.randomUUID();
+    name.textContent = this.label();
+    (area.closest('.mg-desk') ?? area.parentElement)?.append(name);
+    area.setAttribute('aria-labelledby', name.id);
     area.onclick = (e) => {
       if (area.ownerDocument.getSelection()?.toString() || !writer) return;
       const target = e.target as HTMLElement;
@@ -132,8 +154,12 @@ export class Column {
     };
   }
   private label() {
-    if (!this.flow) return 'Write beside page ' + this.page;
-    return this.page ? 'Write after page ' + this.page : 'Write before the first page';
+    const label = this.flow
+      ? this.page
+        ? 'Write after page ' + this.page
+        : 'Write before the first page'
+      : 'Write beside page ' + this.page;
+    return this.area.hasAttribute('data-other') ? label + ' (second margin)' : label;
   }
   readonly arrange: () => void;
   private locate(pin: Pin) {
@@ -186,276 +212,255 @@ export class Column {
       const item = this.locate(entry);
       if (item.value === entry.body) continue;
       item.value = entry.body;
-      if (item !== this.editing?.item) renders.push(this.show(item));
+      if (!this.editing) renders.push(this.show(item));
     }
     for (const [id, item] of this.cards) {
       if (needed.has(id)) continue;
-      if (this.editing?.item === item) item.value = '';
-      else this.discard(item);
+      this.discard(item);
     }
     const session = this.editing;
-    if (session && session.cm.state.doc.toString() !== session.item.value) {
-      session.importing = true;
-      try {
-        const cm = session.cm;
-        const next = session.item.value;
-        const cursor = Math.min(cm.state.selection.main.head, next.length);
-        cm.dispatch({
-          changes: { from: 0, to: cm.state.doc.length, insert: next },
-          annotations: Transaction.addToHistory.of(false),
-          selection: { anchor: cursor },
-        });
-      } finally {
-        session.importing = false;
-      }
-    }
+    if (session && !session.saving && !session.failed) session.owner.rebase(session);
     this.arrange();
     return Promise.all(renders);
   }
-  private neighbor(forward: boolean) {
-    const row = this.area.parentElement;
-    const next = forward ? row?.nextElementSibling : row?.previousElementSibling;
-    const area = next?.querySelector('.mg-flow, .mg-column');
-    return area ? columns.get(area) : undefined;
+  private pieces(lane: Column[]): Piece[] {
+    return lane.flatMap((col) => {
+      const { page: n, flow } = col;
+      const list = [...col.cards.values()].sort((a, b) => sorted(a.pin, b.pin));
+      if (!list.length) return [{ place: { n, flow, pin: origin }, value: '' }];
+      return list.map(({ pin, value }) => ({ place: { n, flow, pin }, value }));
+    });
   }
 
-  // Work in visual rows, keeping the original page-relative pins intact.
-  private landing(forward: boolean, from?: Annotation): Annotation | undefined {
-    if (this.flow) return from ? undefined : this.locate(origin);
-    const bounds = this.area.getBoundingClientRect();
-    const leading =
-      parseFloat(this.area.ownerDocument.defaultView!.getComputedStyle(this.area).lineHeight) || 20;
-    const list = Array.from(this.cards.values()).sort((a, b) => sorted(a.pin, b.pin));
-    if (!forward) list.reverse();
-    const next = list[from ? list.indexOf(from) + 1 : 0];
-    const rect = from?.element.getBoundingClientRect();
-    const edge = forward ? (rect?.bottom ?? bounds.top) : (rect?.top ?? bounds.bottom);
-    const other = next?.element.getBoundingClientRect();
-    const limit = forward ? (other?.top ?? bounds.bottom) : (other?.bottom ?? bounds.top);
-    // Count empty rows from the same top edge in both directions. Do not
-    // drift when a page or a gap is a fractional number of lines tall.
-    const steps = Math.floor((edge - limit + 0.6) / leading);
-    const y = (forward ? edge : limit + (steps - 1) * leading) - bounds.top;
-    const height = this.slide.clientHeight;
-    if ((forward ? limit - edge : edge - limit) >= leading - 0.6 && y >= -0.6 && y < height && height) {
-      const pin = { across: 0, down: Math.max(0, Math.round((y * 10000) / height)) };
-      if (!this.cards.has(address(pin))) return this.locate(pin);
+  private resolve(lane: Column[], place: Place) {
+    return lane.find((col) => col.page === place.n && col.flow === place.flow)!;
+  }
+  private current(session: Session) {
+    const { state } = session.cm;
+    const line = state.doc.lineAt(state.selection.main.head);
+    return this.resolve(session.lane, state.field(placement)[line.number - 1]);
+  }
+  private schedule(session: Session) {
+    if (session.frame !== undefined || this.editing !== session) return;
+    session.frame = this.area.ownerDocument.defaultView!.requestAnimationFrame(() => {
+      session.frame = undefined;
+      if (this.editing === session) this.layout(session);
+    });
+  }
+  private layout(session: Session) {
+    const columnsByPlace = new Map(session.lane.map((col) => [col.page * 2 + Number(col.flow), col]));
+    align(session.cm, session.stack, session.lane, (place) =>
+      columnsByPlace.get(place.n * 2 + Number(place.flow))!,
+    );
+  }
+
+  private frame() {
+    return (
+      this.area.closest('.mg-desk[popover]') ??
+      this.writer?.view?.scrollDOM ??
+      this.area.ownerDocument.scrollingElement!
+    );
+  }
+
+  private start(item: Annotation, pointer?: MouseEvent) {
+    const writer = this.writer;
+    const stack = this.area.closest<HTMLElement>('.mg-stack');
+    if (!writer || !stack || this.stopped) return;
+    if (this.editing) {
+      if (this.editing.failed) return;
+      this.editing.owner.finish();
+      item = this.locate(item.pin);
     }
-    return next ?? (!from ? this.locate(origin) : undefined);
+    const other = this.area.hasAttribute('data-other');
+    const lane = [...stack.querySelectorAll<HTMLElement>('.mg-column,.mg-flow')]
+      .filter(
+        (el) =>
+          el.hasAttribute('data-other') === other &&
+          (!other || stack.closest('[data-centered]') || el.hasChildNodes()),
+      )
+      .map((el) => columns.get(el)!)
+      .filter(Boolean);
+    for (const col of lane) {
+      col.area.classList.add('mg-editing');
+      for (const card of col.cards.values()) {
+        card.render?.unload();
+        card.render = undefined;
+        card.element.replaceChildren();
+      }
+    }
+    const parts = this.pieces(lane);
+    const index = parts.findIndex(
+      (p) =>
+        p.place.n === this.page &&
+        p.place.flow === this.flow &&
+        address(p.place.pin) === address(item.pin),
+    );
+    const from = parts.slice(0, index).reduce((n, p) => n + p.value.length + 1, 0);
+    const state = this.createState(lane, parts, from + item.value.length);
+    const cm = new EditorView({ parent: this.area, state });
+    const session: Session = { lane, owner: this, cm, stack, saving: false, failed: false };
+    for (const col of lane) col.editing = session;
+    connectScrolling(cm, this.frame());
+    cm.dom.addEventListener('mousedown', this.spaceClick, true);
+    this.layout(session);
+    cm.focus();
+    if (pointer && item.value) {
+      const pos = cm.posAtCoords({ x: pointer.clientX, y: pointer.clientY }, false);
+      cm.dispatch({ selection: { anchor: Math.max(from, Math.min(from + item.value.length, pos)) } });
+    }
+    this.schedule(session);
   }
-
-  private vertical = (e: KeyboardEvent) => {
+  private spaceClick = (event: MouseEvent) => {
     const session = this.editing;
-    if (!session || e.target !== session.cm.contentDOM || e.defaultPrevented || e.isComposing) return;
-    const { cm, item } = session;
-    const state = getCM(cm)?.state.vim;
-    const arrow = e.key === 'ArrowUp' || e.key === 'ArrowDown';
-    const motion = state && !state.insertMode && (e.key === 'j' || e.key === 'k');
-    if ((!arrow && !motion) || e.metaKey || e.altKey || e.ctrlKey || e.shiftKey) {
-      session.goal = undefined;
-      return;
-    }
-    const input = state?.inputState;
     if (
-      state?.visualMode ||
-      input?.operator ||
-      input?.keyBuffer.length ||
-      input?.prefixRepeat.length ||
-      input?.motionRepeat.length ||
-      cm.state.selection.ranges.length !== 1 ||
-      !cm.state.selection.main.empty
+      !session ||
+      session.failed ||
+      event.button ||
+      event.shiftKey ||
+      !(event.target as HTMLElement).closest('.mg-space')
     )
       return;
-    const forward = e.key === 'ArrowDown' || e.key === 'j';
-    const cursor = cm.state.selection.main;
-    const line = cm.state.doc.lineAt(cursor.head);
-    if (session.goal === undefined) {
-      const coords = cm.coordsAtPos(cursor.head, cursor.assoc || 1);
-      session.goal = coords ? coords.left - this.area.getBoundingClientRect().left : 0;
-    }
-    const internal = forward ? line.to < cm.state.doc.length : line.from > 0;
-    if (
-      internal ||
-      (arrow &&
-        line.length &&
-        cm.moveToLineBoundary(cursor, forward).head !== (forward ? line.to : line.from))
-    ) {
-      // Normal-mode Vim maps arrows to logical lines. Keep arrows visual
-      // across wraps, leaving j/k and pending Vim operators to Vim.
-      if (arrow && state && !state.insertMode) {
-        const moved = cm.moveVertically(cursor, forward);
-        e.preventDefault();
-        e.stopPropagation();
-        cm.dispatch({
-          selection: EditorSelection.create([moved]),
-          scrollIntoView: true,
-          userEvent: 'select',
-        });
-      }
-      return;
-    }
-    // Never throw away a pending edit if a concurrent change blocked it.
-    if (item.value !== cm.state.doc.toString()) return;
-    let target: Column = this;
-    let dest = this.landing(forward, item);
-    if (!dest) {
-      const neighbor = this.neighbor(forward);
-      if (!neighbor) return;
-      target = neighbor;
-      dest = target.landing(forward);
-    }
-    if (!dest) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const insert = state?.insertMode;
-    const goal = session.goal;
-    if (item.value && state) session.visited.set(item, cm.state);
-    this.finish(true);
-    target.start(dest, undefined, session);
-    if (target.editing?.cm !== cm) return;
-    target.editing.goal = goal;
-    const adapter = getCM(cm);
-    if (insert && adapter) Vim.handleKey(adapter, 'i', 'user');
-    // Read the endpoint after CodeMirror measures the newly mounted document.
-    const endpoint = cm.coordsAtPos(forward ? 0 : cm.state.doc.length, forward ? 1 : -1);
-    const box = cm.contentDOM.getBoundingClientRect();
-    const x = Math.max(
-      box.left + 1,
-      Math.min(box.right - 1, target.area.getBoundingClientRect().left + goal),
-    );
-    const y = endpoint ? (endpoint.top + endpoint.bottom) / 2 : forward ? box.top + 1 : box.bottom - 1;
-    const pos = cm.posAtCoords({ x, y }, false) ?? (forward ? 0 : cm.state.doc.length);
-    const row = cm.state.doc.lineAt(pos);
-    const at = state && !insert && row.length ? Math.min(pos, row.to - 1) : pos;
-    cm.dispatch({ selection: { anchor: at }, scrollIntoView: true });
+    const target = session.lane.find((col) => {
+      const box = col.area.getBoundingClientRect();
+      return event.clientY >= box.top && event.clientY < box.bottom;
+    });
+    if (!target) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const box = target.area.getBoundingClientRect();
+    const pin = target.flow
+      ? origin
+      : pinForClick(event.clientY - box.top, target.slide.clientHeight, session.cm.defaultLineHeight);
+    this.finish();
+    target.start(target.locate(pin));
   };
 
-  private finish(reuse = false) {
-    const old = this.editing;
-    if (!old) return;
-    this.editing = undefined;
-    if (reuse && old.item.value) {
-      // A Markdown preview can collapse paragraphs. Keep the source rows
-      // stable while moving so reversing direction retraces the same lines.
-      const source = this.area.ownerDocument.createElement('div');
-      source.className = 'mg-source';
-      source.style.minHeight = old.cm.dom.getBoundingClientRect().height + 'px';
-      source.textContent = old.item.value;
-      old.item.element.replaceChildren(source);
-      old.previews.set(old.item, this);
-    } else {
-      if (old.item.value) void this.show(old.item);
-      else this.discard(old.item);
-    }
-    if (!reuse) {
-      old.cm.destroy();
-      for (const [item, column] of old.previews) {
-        if (!column.stopped && item.element.firstElementChild?.classList.contains('mg-source'))
-          void column.show(item);
-      }
-      old.previews.clear();
-    }
-    this.arrange();
-  }
-  private start(item: Annotation, pointer?: MouseEvent, previous?: Session) {
-    const writer = this.writer;
-    if (!writer || this.stopped || this.editing?.item === item) return;
-    this.finish();
-    item.render?.unload();
-    item.render = undefined;
-    item.element.replaceChildren();
-    // Read the preference when opening a card so changes apply without a reload.
+  private createState(lane: Column[], parts: Piece[], cursor: number) {
+    const writer = this.writer!;
     const vault = this.app.vault as { getConfig?: (key: string) => unknown };
     const useVim =
       vault.getConfig?.('vimMode') === true || writer.view?.scrollDOM.classList.contains('cm-vimMode');
-    const reuse = previous?.cm;
-    const visited = previous?.visited ?? new WeakMap<Annotation, EditorState>();
-    const previews = previous?.previews ?? new Map<Annotation, Column>();
-    previews.delete(item);
-    const cached = visited.get(item);
-    const state =
-      useVim && cached && cached.doc.toString() === item.value
-        ? cached
-        : EditorState.create({
-            doc: item.value,
-            extensions: [
-              EditorView.editorAttributes.of({ class: 'mg-compose' }),
-              EditorView.contentAttributes.of({
-                'aria-label': this.label(),
-                spellcheck: 'true',
-              }),
-              EditorView.lineWrapping,
-              useVim ? [vim(), history(), drawSelection()] : [],
-              EditorState.transactionFilter.of((tr) => {
-                if (!tr.docChanged || !forbidden(tr.newDoc.toString())) return tr;
-                new Notice('That line is reserved for Alongside. Indent it to use it as an example.');
-                return [];
-              }),
-              keymap.of([
-                {
-                  key: 'Escape',
-                  run: () => {
-                    this.area.focus({ preventScroll: true });
-                    return true;
-                  },
-                },
-                { key: 'Enter', run: nextItem },
-                { key: 'Mod-b', run: delimit('**') },
-                { key: 'Mod-i', run: delimit('*') },
-                { key: 'Mod-z', run: () => undo(writer.view), shift: () => redo(writer.view) },
-                { key: 'Mod-y', run: () => redo(writer.view) },
-                ...defaultKeymap,
-              ]),
-              EditorView.updateListener.of((update) => {
-                const session = this.editing;
-                if (!update.docChanged || !session || session.importing || session.item !== item)
-                  return;
-                const value = update.state.doc.toString();
-                const change = { n: this.page, value, expected: item.value };
-                if (
-                  writer.commit(
-                    this.flow ? { type: 'gap', ...change } : { type: 'edit', pin: item.pin, ...change },
-                  )
-                )
-                  item.value = value;
-                else
-                  new Notice(
-                    'Alongside could not save this change. Copy your text before leaving the editor.',
-                    8000,
-                  );
-              }),
-              EditorView.domEventHandlers({
-                pointerdown: () => {
-                  if (this.editing) this.editing.goal = undefined;
-                },
-                blur: (_, view) => {
-                  queueMicrotask(() => {
-                    if (!this.stopped && this.editing?.cm === view && !view.hasFocus) this.finish();
-                  });
-                },
-              }),
-            ],
-          });
-    const cm = reuse ?? new EditorView({ parent: item.element, state });
-    if (reuse) {
-      item.element.appendChild(cm.dom);
-      cm.setState(state);
+    const { doc, places } = project(parts);
+    return EditorState.create({
+      doc,
+      selection: { anchor: Math.min(cursor, doc.length) },
+      extensions: [
+        placement.init(() => places),
+        alignment,
+        EditorView.editorAttributes.of({ class: 'mg-compose' }),
+        EditorView.contentAttributes.compute([placement, 'selection'], (state) => {
+          const place = state.field(placement)[state.doc.lineAt(state.selection.main.head).number - 1];
+          return {
+            'aria-labelledby': this.resolve(lane, place).accessibleName!.id,
+            spellcheck: 'true',
+          };
+        }),
+        EditorView.lineWrapping,
+        liveMarkdown,
+        useVim ? [vim(), history(), placementHistory, drawSelection()] : [],
+        EditorState.transactionFilter.of((tr) => {
+          if (!tr.docChanged || !forbidden(tr.newDoc.toString())) return tr;
+          new Notice('That line is reserved for Alongside. Indent it to use it as an example.');
+          return [];
+        }),
+        keymap.of([
+          {
+            key: 'Escape',
+            run: () => {
+              if (this.editing) this.current(this.editing).area.focus({ preventScroll: true });
+              return true;
+            },
+          },
+          { key: 'Enter', run: nextItem },
+          listIndent,
+          { key: 'Mod-b', run: delimit('**') },
+          { key: 'Mod-i', run: delimit('*') },
+          { key: 'Mod-z', run: () => undo(writer.view), shift: () => redo(writer.view) },
+          { key: 'Mod-y', run: () => redo(writer.view) },
+          ...defaultKeymap,
+        ]),
+        EditorView.updateListener.of((update) => {
+          const session = this.editing;
+          if (!session || session.cm !== update.view) return;
+          if (update.docChanged || update.geometryChanged || update.viewportChanged)
+            this.schedule(session);
+          if (!update.docChanged || session.failed) return;
+          const changes = writes(update.startState, update.state);
+          if (!changes.length) return;
+          session.saving = true;
+          try {
+            const action: Operation =
+              changes.length === 1 ? changes[0] : { type: 'batch', writes: changes };
+            if (!writer.commit(action)) {
+              session.failed = true;
+              new Notice(
+                'Alongside could not save this change. Copy your text before leaving the editor.',
+                8000,
+              );
+            }
+          } finally {
+            session.saving = false;
+          }
+        }),
+        EditorView.domEventHandlers({
+          blur: (_, view) => {
+            queueMicrotask(() => {
+              if (this.editing?.cm === view && !view.hasFocus) this.finish();
+            });
+          },
+        }),
+      ],
+    });
+  }
+
+  // Parent undo, redo and edits from another pane may add/remove placements.
+  // Re-read their identities as well as their text so stale pins cannot win.
+  private rebase(session: Session) {
+    const { cm, lane } = session;
+    const cursor = cm.state.selection.main.head;
+    const active = cm.state.doc.lineAt(cursor);
+    const old = cm.state.field(placement)[active.number - 1];
+    const pieces = this.pieces(lane);
+    const index = pieces.findIndex(
+      (p) =>
+        p.place.n === old.n && p.place.flow === old.flow && address(p.place.pin) === address(old.pin),
+    );
+    const segment = segments(cm.state.doc, cm.state.field(placement)).find((p) => p.place === old)!;
+    const pos =
+      index < 0
+        ? cursor
+        : pieces.slice(0, index).reduce((sum, p) => sum + p.value.length + 1, 0) +
+          Math.min(cursor - segment.from, pieces[index].value.length);
+    cm.setState(this.createState(lane, pieces, pos));
+    connectScrolling(cm, this.frame());
+    this.schedule(session);
+  }
+
+  private finish(render = true) {
+    const session = this.editing;
+    if (!session) return;
+    if (session.frame !== undefined)
+      this.area.ownerDocument.defaultView!.cancelAnimationFrame(session.frame);
+    session.cm.destroy();
+    for (const col of session.lane) {
+      col.editing = undefined;
+      col.area.classList.remove('mg-editing');
+      col.area.style.removeProperty('--mg-occupied');
+      for (const item of col.cards.values()) {
+        if (!item.value) col.discard(item);
+        else if (render && !col.stopped) void col.show(item);
+      }
+      col.arrange();
     }
-    this.editing = { item, cm, importing: false, visited, previews };
-    this.arrange();
-    cm.focus();
-    if (reuse) return;
-    const pos = pointer ? cm.posAtCoords({ x: pointer.clientX, y: pointer.clientY }, false) : null;
-    cm.dispatch({ selection: { anchor: pos ?? cm.state.doc.length } });
   }
   destroy() {
     this.stopped = true;
     this.watcher.disconnect();
-    this.editing?.cm.destroy();
+    this.accessibleName?.remove();
+    if (this.editing) this.editing.owner.finish(false);
     for (const a of this.cards.values()) a.render?.unload();
     this.cards.clear();
     columns.delete(this.area);
-    this.area.removeEventListener('keydown', this.vertical, true);
     this.area.onclick = null;
     this.area.onkeydown = null;
   }

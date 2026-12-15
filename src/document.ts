@@ -3,6 +3,7 @@
 export interface Split {
   side: 'left' | 'right';
   percent: number;
+  centered?: boolean;
 }
 export interface Pin {
   across: number;
@@ -28,6 +29,8 @@ export interface Insert extends Region, Split {
   footer: number;
   leaves: Leaf[];
   gaps: Leaf[];
+  otherLeaves: Leaf[];
+  otherGaps: Leaf[];
   original: string;
   nl: string;
 }
@@ -39,11 +42,11 @@ export const leaf = (item: Insert, n: number) => item.leaves.find((l) => l.numbe
 export const forbidden = (s: string) => /^<!-- (?:margin|mp-at):/m.test(s);
 const last = '<!-- margin:end -->',
   finish = '<!-- margin:/note -->';
-const opening = /^<!-- margin:v1 ([a-z0-9-]+) (left|right) (\d\d) -->$/;
+const opening = /^<!-- margin:v1 ([a-z0-9-]+) (left|right) (\d\d)( center)? -->$/;
 const reference = /^\[\[([^|#\]\r\n]+)(?:\|[^\]\r\n]+)?\]\]$/;
-const page = /^<!-- margin:note ([1-9]\d*) -->$/;
+const page = /^<!-- margin:(?:other-)?note ([1-9]\d*) -->$/;
 // Gap zero precedes the first page. Gap N follows page N.
-const gap = /^<!-- margin:gap (0|[1-9]\d*) -->$/;
+const gap = /^<!-- margin:(?:other-)?gap (0|[1-9]\d*) -->$/;
 const placement = /^<!-- mp-at:(\d{1,5}),(\d{1,5}) -->$/;
 const excerpt = (s: string, r: Region) => s.slice(r.start, r.limit);
 function parseEntries(raw: string, nl: string): Entry[] | null {
@@ -102,6 +105,8 @@ function readOne(source: string, rows: Line[], i: number, h: RegExpExecArray): I
   if (!target) return null;
   const leaves: Leaf[] = [];
   const gaps: Leaf[] = [];
+  const otherLeaves: Leaf[] = [];
+  const otherGaps: Leaf[] = [];
   const numbers = new Set<string>();
   while (i < rows.length) {
     const row = next();
@@ -111,6 +116,9 @@ function readOne(source: string, rows: Line[], i: number, h: RegExpExecArray): I
         uid: h[1],
         side: h[2] as Split['side'],
         percent: +h[3],
+        centered: !!h[4],
+        otherLeaves,
+        otherGaps,
         target,
         nl,
         title,
@@ -139,7 +147,9 @@ function readOne(source: string, rows: Line[], i: number, h: RegExpExecArray): I
     if (after && forbidden(body)) return null;
     const entries = after ? [{ ...origin, body }] : parseEntries(body, nl);
     if (!entries) return null;
-    (after ? gaps : leaves).push({
+    const other = row.value.startsWith('<!-- margin:other-');
+    const collection = after ? (other ? otherGaps : gaps) : other ? otherLeaves : leaves;
+    collection.push({
       number: num,
       start: row.start,
       limit: closing.limit,
@@ -187,17 +197,26 @@ export function scan(source: string) {
 function heading(uid: string, split: Split) {
   const percent = Math.round(split.percent);
   if (!(percent >= 20 && percent <= 80)) throw Error('Invalid width');
-  return '<!-- margin:v1 ' + uid + ' ' + split.side + ' ' + percent + ' -->';
+  return (
+    '<!-- margin:v1 ' +
+    uid +
+    ' ' +
+    split.side +
+    ' ' +
+    percent +
+    (split.centered ? ' center' : '') +
+    ' -->'
+  );
 }
 export function createInsert(path: string, split: Split, id: string = crypto.randomUUID()) {
   if (/[\r\n\[\]|#]/.test(path)) throw Error('The path cannot be represented by a PDF wikilink.');
   return [heading(id, split), '[[' + path + ']]', last].join('\n\n');
 }
 export type Operation =
-  | { type: 'resize'; split: Split }
-  | { type: 'detach' }
-  | { type: 'gap'; n: number; value: string; expected: string }
-  | { type: 'edit'; n: number; pin: Pin; value: string; expected: string };
+  { type: 'resize'; split: Split } | { type: 'detach' } | { type: 'batch'; writes: Write[] } | Write;
+export type Write =
+  | { type: 'gap'; other?: boolean; n: number; value: string; expected: string }
+  | { type: 'edit'; other?: boolean; n: number; pin: Pin; value: string; expected: string };
 export function at(item: Insert, n: number, pin: Pin) {
   return leaf(item, n)?.entries.find((p) => address(p) === address(pin))?.body ?? '';
 }
@@ -219,9 +238,25 @@ export function patch(s: string, item: Insert, op: Operation): Edit | null {
       insert: insert.substring(left, insert.length - right),
     };
   }
+  if (op.type === 'batch') {
+    // Validate every expected value against a private working copy.
+    // A stale placement cancels the entire edit before dispatch.
+    let block = item.original;
+    for (const write of op.writes) {
+      const current = scan(block)[0];
+      if (!current) throw Error('Cannot edit this PDF block.');
+      const change = patch(block, current, write);
+      if (change) block = block.slice(0, change.from) + change.insert + block.slice(change.to);
+    }
+    if (!scan(block)[0]) throw Error('Invalid PDF block after edit.');
+    return replace(item, block);
+  }
   if (op.type === 'resize') return replace(item.title, heading(item.uid, op.split));
   // Stable sorting places a page's annotations before the gap that follows it.
-  const sections = () => [...item.leaves, ...item.gaps].sort((a, b) => a.number - b.number);
+  const sections = () =>
+    [...item.leaves, ...item.otherLeaves, ...item.gaps, ...item.otherGaps].sort(
+      (a, b) => a.number - b.number,
+    );
   if (op.type === 'detach') {
     const entries = sections().flatMap((l) => [...l.entries].sort(sorted).map((e) => e.body));
     return { from: item.start, to: item.limit, insert: entries.join(nl + nl) };
@@ -229,7 +264,14 @@ export function patch(s: string, item: Insert, op: Operation): Edit | null {
   const { n, value, expected } = op;
   const isGap = op.type === 'gap';
   const pin = isGap ? origin : op.pin;
-  const current = isGap ? item.gaps.find((g) => g.number === n) : leaf(item, n);
+  const collection = isGap
+    ? op.other
+      ? item.otherGaps
+      : item.gaps
+    : op.other
+      ? item.otherLeaves
+      : item.leaves;
+  const current = collection.find((l) => l.number === n);
   const previous = current?.entries.find((e) => address(e) === address(pin))?.body ?? '';
   if (expected !== previous) throw Error('This annotation was changed in another editor.');
   if (value === expected) return null;
@@ -255,8 +297,15 @@ export function patch(s: string, item: Insert, op: Operation): Edit | null {
     })
     .join(nl + nl);
   if (current) return replace(current.content, payload);
-  const pos = sections().find((l) => l.number > n || (!isGap && l.number === n))?.start ?? item.footer;
-  const marker = isGap ? '<!-- margin:gap ' : '<!-- margin:note ';
+  const pos =
+    sections().find(
+      (l) =>
+        l.number > n ||
+        (l.number === n &&
+          ((!isGap && (item.gaps.includes(l) || item.otherGaps.includes(l))) ||
+            (!op.other && (isGap ? item.otherGaps : item.otherLeaves).includes(l)))),
+    )?.start ?? item.footer;
+  const marker = '<!-- margin:' + (op.other ? 'other-' : '') + (isGap ? 'gap ' : 'note ');
   return {
     from: pos,
     to: pos,

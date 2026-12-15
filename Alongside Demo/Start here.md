@@ -26,6 +26,8 @@ For a 4 KiB page, the offset occupies the low 12 bits.
 ## Try the controls
 
 - Click above, between or below the slides. Press Enter to add space and Backspace to remove it. In Vim, press i first.
+- Focus a slide and press **C** to center it. Write on either side, then drag either divider to resize the margins.
+- Type a dash and a space to start a bullet list. In Vim Normal mode, use Ctrl+D and Ctrl+U to move half a window.
 - Drag the gap between columns. Right-click it to swap sides.
 - Click a slide and press **F** to fill the window. Press **Esc** to return.
 - Press **+** to zoom in and **0** to fit the slide again.

@@ -4,7 +4,7 @@ import { Column, type Writer } from './writing.ts';
 import { Library, Sheet, type Magnify, type Book } from './paper.ts';
 import type { Preferences } from './options.ts';
 
-export type Tool = Magnify | 'expand' | 'detach';
+export type Tool = Magnify | 'center' | 'expand' | 'detach';
 export interface Context {
   app: App;
   preferences: Preferences;
@@ -27,13 +27,16 @@ const keys: Record<string, Tool> = {
   '0': 'fit',
   f: 'expand',
   F: 'expand',
+  c: 'center',
+  C: 'center',
 };
 const flipped = (s: Split) => (s.side === 'left' ? 100 - s.percent : s.percent);
 
 export class Desk extends Component {
   readonly panel: HTMLElement;
   private stack: HTMLElement;
-  private grip?: HTMLElement;
+  private grips: HTMLElement[] = [];
+  private others = new Map<Column, Column>();
   private rows = new Map<number, Row>();
   private gaps = new Map<number, Column>();
   private current = 1;
@@ -76,7 +79,7 @@ export class Desk extends Component {
       for (const { target } of records) {
         if (target === this.frame || target === this.host) this.measure();
         else if (target === this.stack)
-          this.grip?.style.setProperty('height', this.stack.offsetHeight + 'px');
+          this.grips.forEach((bar) => bar.style.setProperty('height', this.stack.offsetHeight + 'px'));
         else this.rows.get(+(target as HTMLElement).dataset.leaf!)?.sheet?.reflow();
       }
     });
@@ -85,7 +88,10 @@ export class Desk extends Component {
       this.scale.observe(this.frame);
       this.scale.observe(this.stack);
       this.listen();
-      if (writer) this.divider();
+      if (writer) {
+        this.divider(false);
+        this.divider(true);
+      }
       const vault = ctx.app.vault;
       const relevant = (f: { path: string }) =>
         f.path === this.path || (!this.path && this.resolve()?.path === f.path);
@@ -118,6 +124,8 @@ export class Desk extends Component {
     this.rows.clear();
     for (const gap of this.gaps.values()) gap.destroy();
     this.gaps.clear();
+    for (const col of this.others.values()) col.destroy();
+    this.others.clear();
     this.stack.replaceChildren();
     this.unpin?.();
     this.unpin = undefined;
@@ -155,7 +163,9 @@ export class Desk extends Component {
     const pages = Array.from({ length: count }, (_, i) => i + 1);
     // Retain writing even when the linked PDF is missing or has fewer pages.
     const extra = new Set(
-      [...this.model.leaves, ...this.model.gaps].filter((l) => l.number > count).map((l) => l.number),
+      [...this.model.leaves, ...this.model.gaps, ...this.model.otherLeaves, ...this.model.otherGaps]
+        .filter((l) => l.number > count)
+        .map((l) => l.number),
     );
     pages.push(...[...extra].sort((a, b) => a - b));
     const pending: Promise<unknown>[] = [];
@@ -202,21 +212,88 @@ export class Desk extends Component {
       if (entries?.length) pending.push(column.sync(entries));
       addGap(n);
     }
-    await Promise.all(pending);
+    await Promise.all([...pending, ...this.syncOther()]);
     if (turn === this.cycle) this.measure();
+  }
+  // Keep the original column and PDF mounted during layout changes.
+  private syncOther(old?: Insert) {
+    const model = this.model;
+    const pending: Promise<unknown>[] = [];
+    const writer = this.writer;
+    const alternate: Writer | undefined = writer
+      ? {
+          view: writer.view,
+          commit: (op) =>
+            op.type === 'batch'
+              ? writer.commit({
+                  type: 'batch',
+                  writes: op.writes.map((write) => ({ ...write, other: true })),
+                })
+              : (op.type === 'edit' || op.type === 'gap') && writer.commit({ ...op, other: true }),
+        }
+      : undefined;
+    for (const flow of [true, false]) {
+      const sections = flow ? model.otherGaps : model.otherLeaves;
+      const prior = flow ? old?.otherGaps : old?.otherLeaves;
+      if (!model.centered && !old?.centered && !sections.length && !prior?.length) continue;
+      const before = new Map(prior?.map((l) => [l.number, l]));
+      const after = new Map(sections.map((l) => [l.number, l]));
+      const ids =
+        model.centered !== old?.centered
+          ? (flow ? this.gaps : this.rows).keys()
+          : new Set([...before.keys(), ...after.keys()]);
+      for (const n of ids) {
+        const row = this.rows.get(n);
+        const primary = flow ? this.gaps.get(n) : row?.column;
+        if (!primary) continue;
+        const strip = primary.area.parentElement!;
+        const a = before.get(n),
+          b = after.get(n);
+        let col = this.others.get(primary);
+        if (!col) {
+          if (!model.centered && !b) continue;
+          const area = box(strip, flow ? 'mg-flow' : 'mg-column');
+          area.dataset.other = '';
+          col = new Column(
+            this.ctx.app,
+            this.file,
+            n,
+            area,
+            flow ? strip : row!.paper,
+            alternate,
+            flow,
+          );
+          this.others.set(primary, col);
+        }
+        if (!a && !b) continue;
+        if (
+          old &&
+          a &&
+          b &&
+          old.original.slice(a.start - old.start, a.limit - old.start) ===
+            model.original.slice(b.start - model.start, b.limit - model.start)
+        )
+          continue;
+        pending.push(col.sync(b?.entries ?? []));
+      }
+    }
+    return pending;
   }
   accept(model: Insert) {
     const old = this.model;
     this.model = model;
+    if (old.percent !== model.percent || old.side !== model.side || old.centered !== model.centered)
+      this.columns(model);
     if (
       old.target !== model.target ||
-      model.gaps.some((g) => !this.gaps.has(g.number)) ||
-      (model.leaves.some((l) => !this.rows.has(l.number)) && !!this.rows.size)
+      [...model.gaps, ...model.otherGaps].some((g) => !this.gaps.has(g.number)) ||
+      ([...model.leaves, ...model.otherLeaves].some((l) => !this.rows.has(l.number)) &&
+        !!this.rows.size)
     ) {
       this.ready = this.open();
       return;
     }
-    if (old.percent !== model.percent || old.side !== model.side) this.columns(model);
+    this.syncOther(old);
     const prior = new Map(old.gaps.map((g) => [g.number, g.entries[0]?.body]));
     for (const g of model.gaps) {
       if (prior.get(g.number) !== g.entries[0]?.body) void this.gaps.get(g.number)?.sync(g.entries);
@@ -265,17 +342,31 @@ export class Desk extends Component {
     this.panel.dataset.paper = value.side;
     this.panel.style.setProperty('--mg-left', left + 'fr');
     this.panel.style.setProperty('--mg-right', 100 - left + 'fr');
-    if (!this.grip) return;
+    this.panel.toggleAttribute('data-centered', !!value.centered);
+    this.panel.style.setProperty('--mg-wing', value.percent / 2 + 'fr');
+    this.panel.style.setProperty('--mg-middle', 100 - value.percent + 'fr');
     const gap = this.ctx.preferences.gap;
-    this.grip.style.left = 'calc(' + left + '% + ' + gap * (0.5 - left / 100) + 'px)';
-    this.grip.setAttribute('aria-valuenow', String(left));
-    this.grip.setAttribute('aria-valuetext', value.percent + '% notes, PDF on the ' + value.side);
+    this.grips.forEach((bar, i) => {
+      bar.hidden = !!i && !value.centered;
+      const edge = value.centered ? value.percent / 2 : left;
+      const offset = gap * (0.5 - (edge * (value.centered ? 2 : 1)) / 100);
+      bar.style.left = 'calc(' + (i ? 100 - edge : edge) + '% + ' + (i ? -offset : offset) + 'px)';
+      bar.setAttribute('aria-valuenow', String(value.percent));
+      bar.setAttribute(
+        'aria-valuetext',
+        value.percent + '% notes, PDF ' + (value.centered ? 'centered' : 'on the ' + value.side),
+      );
+    });
   }
-  private divider() {
-    const bar = (this.grip = box(this.panel, 'mg-rule'));
+  private divider(mirror: boolean) {
+    const bar = box(this.panel, 'mg-rule');
+    this.grips.push(bar);
     bar.tabIndex = 0;
     bar.setAttribute('role', 'separator');
-    bar.setAttribute('aria-label', 'Resize columns. Enter swaps sides. Home resets.');
+    bar.setAttribute(
+      'aria-label',
+      'Resize columns. Enter swaps sides. Shift+Enter toggles center. Home resets.',
+    );
     bar.setAttribute('aria-orientation', 'vertical');
     bar.setAttribute('aria-valuemin', '20');
     bar.setAttribute('aria-valuemax', '80');
@@ -283,9 +374,14 @@ export class Desk extends Component {
       if (!this.writer?.commit({ type: 'resize', split })) this.columns(this.model);
     };
     const flip = () =>
-      save({ side: this.model.side === 'right' ? 'left' : 'right', percent: this.model.percent });
+      save({
+        centered: this.model.centered,
+        side: this.model.side === 'right' ? 'left' : 'right',
+        percent: this.model.percent,
+      });
     const relative = (left: number): Split => {
       const l = Math.max(20, Math.min(80, Math.round(left)));
+      if (this.model.centered) return { side: this.model.side, centered: true, percent: l };
       return { side: this.model.side, percent: this.model.side === 'left' ? 100 - l : l };
     };
     bar.onpointerdown = (e) => {
@@ -299,7 +395,12 @@ export class Desk extends Component {
       if (this.pointer !== e.pointerId) return;
       const box = this.stack.getBoundingClientRect(),
         gap = this.ctx.preferences.gap;
-      this.moving = relative(((e.clientX - box.left - gap / 2) * 100) / Math.max(1, box.width - gap));
+      this.moving = this.model.centered
+        ? relative(
+            (((mirror ? box.right - e.clientX : e.clientX - box.left) - gap / 2) * 200) /
+              Math.max(1, box.width - 2 * gap),
+          )
+        : relative(((e.clientX - box.left - gap / 2) * 100) / Math.max(1, box.width - gap));
       this.columns(this.moving);
     };
     bar.onlostpointercapture = () => {
@@ -316,19 +417,21 @@ export class Desk extends Component {
     };
     bar.ondblclick = () => save(relative(50));
     bar.onkeydown = (e) => {
-      const step = e.shiftKey ? 5 : 1;
+      const step = (mirror ? -1 : 1) * (e.shiftKey ? 5 : 1);
+      const position = this.model.centered ? this.model.percent : flipped(this.model);
       switch (e.key) {
         case 'Enter':
-          flip();
+          if (e.shiftKey) this.run('center');
+          else flip();
           break;
         case 'Home':
           save(relative(50));
           break;
         case 'ArrowLeft':
-          save(relative(flipped(this.model) - step));
+          save(relative(position - step));
           break;
         case 'ArrowRight':
-          save(relative(flipped(this.model) + step));
+          save(relative(position + step));
           break;
         default:
           return;
@@ -356,7 +459,10 @@ export class Desk extends Component {
   run(tool: Tool) {
     if (this.dead || !this.panel.isConnected) return;
     const sheet = this.rows.get(this.current)?.sheet;
-    if (tool === 'detach') {
+    if (tool === 'center') {
+      const { side, percent, centered } = this.model;
+      this.writer?.commit({ type: 'resize', split: { side, percent, centered: !centered } });
+    } else if (tool === 'detach') {
       if (!this.writer) return;
       this.exit(false);
       if (this.writer.commit({ type: 'detach' })) {
@@ -399,7 +505,7 @@ export class Desk extends Component {
         if (!action) return;
         e.preventDefault();
         e.stopPropagation();
-        if (!e.repeat || !['detach', 'expand'].includes(action)) this.run(action);
+        if (!e.repeat || !['detach', 'expand', 'center'].includes(action)) this.run(action);
       },
       true,
     );

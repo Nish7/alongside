@@ -12,7 +12,19 @@ await build({
       `/*! ${metadata.name} by ${metadata.author} */\n` +
       '/*! @replit/codemirror-vim and @replit/codemirror-vim-core\n' +
       (await readFile('node_modules/@replit/codemirror-vim/LICENSE', 'utf8')) +
-      '*/',
+      '*/' +
+      (
+        await Promise.all(
+          ['markdown', 'common', 'highlight'].map(
+            async (name) =>
+              '\n/*! @lezer/' +
+              name +
+              '\n' +
+              (await readFile('node_modules/@lezer/' + name + '/LICENSE', 'utf8')) +
+              '*/',
+          ),
+        )
+      ).join(''),
   },
   entryPoints: ['src/plugin.ts'],
   format: 'cjs',

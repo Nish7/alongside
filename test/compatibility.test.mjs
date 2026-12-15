@@ -185,3 +185,32 @@ test('writing before, between and after pages round-trips blank lines and detach
     assert.equal(doc, initial);
   }
 });
+
+test('centered lanes can share pins and gaps, detach in page order and revert losslessly', () => {
+  for (const nl of ['\n', '\r\n']) {
+    const legacy = raw.replaceAll('\n', nl);
+    let doc = legacy;
+    const edit = (op) => {
+      doc = run(doc, patch(doc, scan(doc)[0], op));
+    };
+    const center = (centered) =>
+      edit({ type: 'resize', split: { side: 'right', percent: 45, centered } });
+    center(true);
+    const extra = { type: 'edit', other: true, n: 2, pin: origin, value: 'second', expected: '' };
+    const gap = { type: 'gap', other: true, n: 2, value: 'between', expected: '' };
+    edit(gap);
+    edit(extra);
+    assert.throws(() => edit(extra), /another editor/);
+    center(false);
+    const [saved] = scan(doc);
+    assert.equal(saved.otherLeaves[0].entries[0].body, 'second');
+    assert.equal(saved.otherGaps[0].entries[0].body, 'between');
+    assert.equal(at(saved, 2, origin), at(scan(legacy)[0], 2, origin));
+    assert.match(
+      run(doc, patch(doc, saved, { type: 'detach' })),
+      /heading.*second.*between.*older indent/s,
+    );
+    for (const op of [extra, gap]) edit({ ...op, value: '', expected: op.value });
+    assert.equal(doc, legacy);
+  }
+});

@@ -36,6 +36,7 @@ const commands: Record<Tool, string> = {
   farther: 'Zoom out of selected page',
   fit: 'Fit selected page',
   expand: 'Toggle full-window view',
+  center: 'Toggle centered PDF with notes on both sides',
   detach: 'Remove PDF and keep notes',
 };
 
@@ -232,7 +233,7 @@ export default class Alongside extends Plugin {
           const desk = this.focused;
           if (!desk || !this.app.workspace.activeLeaf?.view.containerEl.contains(desk.host))
             return false;
-          if (id === 'detach' && desk.panel.dataset.mode !== 'edit') return false;
+          if ((id === 'detach' || id === 'center') && desk.panel.dataset.mode !== 'edit') return false;
           if (!onlyCheck) desk.run(id);
           return true;
         },
