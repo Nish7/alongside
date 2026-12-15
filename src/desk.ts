@@ -15,9 +15,8 @@ export type Mode = 'edit' | 'read' | 'print';
 type Row = { paper: HTMLElement; column: Column; sheet?: Sheet };
 
 function box(parent: HTMLElement, cls: string) {
-  const el = parent.ownerDocument.createElement('div');
+  const el = parent.createDiv();
   el.className = cls;
-  parent.append(el);
   return el;
 }
 const keys: Record<string, Tool> = {

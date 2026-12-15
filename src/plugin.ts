@@ -1,5 +1,6 @@
 import {
   FuzzySuggestModal,
+  ItemView,
   MarkdownRenderChild,
   MarkdownRenderer,
   Notice,
@@ -84,7 +85,7 @@ class Inline extends WidgetType {
     return previous.file === this.file && previous.spec.original === this.spec.original;
   }
   toDOM(view: EditorView) {
-    const node: Anchor = view.dom.ownerDocument.createElement('div');
+    const node: Anchor = view.dom.ownerDocument.createDocumentFragment().createDiv();
     node.className = 'mg-origin';
     const uid = this.spec.uid;
     const desk = (node[mounted] = this.extension.mount(
@@ -229,7 +230,10 @@ export default class Alongside extends Plugin {
         name: commands[id],
         checkCallback: (onlyCheck) => {
           const desk = this.focused;
-          if (!desk || !this.app.workspace.activeLeaf?.view.containerEl.contains(desk.host))
+          if (
+            !desk ||
+            !this.app.workspace.getActiveViewOfType(ItemView)?.containerEl.contains(desk.host)
+          )
             return false;
           if ((id === 'detach' || id === 'center') && desk.panel.dataset.mode !== 'edit') return false;
           if (!onlyCheck) desk.run(id);
@@ -266,7 +270,7 @@ export default class Alongside extends Plugin {
         el.classList.add('mg-consumed');
         return;
       }
-      const outlet = el.ownerDocument.createElement('div');
+      const outlet = el.ownerDocument.createDocumentFragment().createDiv();
       outlet.className = 'mg-origin';
       el.replaceChildren(outlet);
       const owner = new MarkdownRenderChild(outlet);
@@ -277,7 +281,7 @@ export default class Alongside extends Plugin {
       await view.ready;
       return;
     }
-    const output = el.ownerDocument.createElement('div');
+    const output = el.ownerDocument.createDocumentFragment().createDiv();
     output.className = 'mg-output';
     const title = el.querySelector(':scope > h1');
     el.replaceChildren(...(title ? [title] : []), output);
@@ -286,14 +290,12 @@ export default class Alongside extends Plugin {
     let cursor = 0;
     const markdown = async (value: string) => {
       if (!value.trim()) return;
-      const fragment = output.ownerDocument.createElement('div');
-      output.append(fragment);
+      const fragment = output.createDiv();
       await MarkdownRenderer.render(this.app, value, fragment, ctx.sourcePath, owner);
     };
     for (const item of blocks) {
       await markdown(text.slice(cursor, item.start));
-      const node = output.ownerDocument.createElement('div');
-      output.append(node);
+      const node = output.createDiv();
       const desk = this.mount(node, ctx.sourcePath, item, 'print');
       owner.register(() => desk.unload());
       await desk.ready;

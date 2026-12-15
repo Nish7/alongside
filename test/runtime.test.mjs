@@ -32,6 +32,17 @@ Object.assign(globalThis, {
   Element: w.Element,
   getComputedStyle: w.getComputedStyle.bind(w),
 });
+w.Node.prototype.createEl = function (tag) {
+  const element = this.ownerDocument.createElement(tag);
+  this.appendChild(element);
+  return element;
+};
+w.Node.prototype.createDiv = function () {
+  return this.createEl('div');
+};
+w.Node.prototype.createSpan = function () {
+  return this.createEl('span');
+};
 class Observer {
   constructor(fn) {
     this.fn = fn;
@@ -162,6 +173,7 @@ const fixed = (value) => StateField.define({ create: () => value, update: (old) 
 const notices = [];
 const api = {
   Component,
+  ItemView: class {},
   Plugin,
   TFile,
   loadPdfJs: async () => pdfjs,
@@ -225,7 +237,7 @@ async function setup(doc, exists = true) {
       cachedRead: async () => doc,
       on() {},
     },
-    workspace: { activeLeaf: { view: { containerEl: root } } },
+    workspace: { getActiveViewOfType: () => ({ containerEl: root }) },
     metadataCache: { getFirstLinkpathDest: () => (exists ? attachment : null) },
   };
   await plugin.onload();

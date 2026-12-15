@@ -61,6 +61,10 @@ New text and spacing in these areas use `margin:gap` sections in the Markdown fi
 
 Commands for centering, zoom, fit, full window and removal can be assigned hotkeys. Select a page first. Settings control the initial split and side, available width, font size, line height, paragraph spacing and the two gaps. Surrounding Markdown keeps its own width and typography. The preview supports Reading View and includes a print renderer for Obsidian PDF export.
 
+## Vault and clipboard access
+
+The PDF picker lists file paths in the current vault when you open it, filters them to PDFs, and opens the file you choose. Alongside reads the linked PDF and the note that contains it. It does not send either to a service. In Vim mode, an explicit `"+` register command can read or write the system clipboard. Ordinary Vim yanks and pastes use Vim’s own registers.
+
 ## Vim and dark PDFs
 
 Each side of a PDF is one continuous editor. Use Up and Down or `j` and `k` to cross notes, page gaps and pages. Click at any unused height to start a new note. Vertical space used to align existing text with a slide stays out of copied text. Empty gaps and empty pages each have a writable line.

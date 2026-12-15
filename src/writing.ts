@@ -120,7 +120,7 @@ export class Column {
     area.setAttribute('role', 'group');
     // Obsidian displays aria-label as a tooltip. Reference a hidden name
     // instead, outside the column so empty writing areas stay empty.
-    const name = (this.accessibleName = area.ownerDocument.createElement('span'));
+    const name = (this.accessibleName = area.ownerDocument.createDocumentFragment().createSpan());
     name.hidden = true;
     name.id = 'mg-writing-' + crypto.randomUUID();
     name.textContent = this.label();
@@ -166,7 +166,7 @@ export class Column {
     const key = address(pin);
     const existing = this.cards.get(key);
     if (existing) return existing;
-    const element = this.area.ownerDocument.createElement('div');
+    const element = this.area.ownerDocument.createDocumentFragment().createDiv();
     element.className = 'mg-writing';
     const next = [...this.cards.values()]
       .sort((a, b) => sorted(a.pin, b.pin))
@@ -187,7 +187,7 @@ export class Column {
     item.render?.unload();
     const scope = (item.render = new Component());
     scope.load();
-    const fragment = this.area.ownerDocument.createElement('div');
+    const fragment = this.area.ownerDocument.createDocumentFragment().createDiv();
     fragment.className = 'mg-rich';
     if (this.flow) {
       // Markdown collapses empty lines. Reserve their height even after blur.

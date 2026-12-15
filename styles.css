@@ -20,14 +20,14 @@ body .markdown-source-view .cm-editor .cm-content > .mg-origin[data-token],
   width: auto;
   max-width: none;
 }
-.mg-desk:popover-open {
-  position: fixed !important;
-  inset: 0 !important;
-  margin: 0 !important;
+body .mg-desk[popover]:popover-open {
+  position: fixed;
+  inset: 0;
+  margin: 0;
   border: 0;
-  padding: 20px !important;
-  width: 100vw !important;
-  height: 100vh !important;
+  padding: 20px;
+  width: 100vw;
+  height: 100vh;
   max-height: none;
   overflow: auto;
   overscroll-behavior: contain;
@@ -101,17 +101,17 @@ body .markdown-source-view .cm-editor .cm-content > .mg-origin[data-token],
 .mg-rich pre {
   overflow: auto;
 }
-.mg-desk :is(.mg-column, .mg-flow) .mg-compose,
-.mg-desk :is(.mg-column, .mg-flow) .mg-compose :is(.cm-content, .cm-scroller, .cm-line) {
+.mg-desk :is(.mg-column, .mg-flow) .mg-compose.cm-editor,
+.mg-desk :is(.mg-column, .mg-flow) .mg-compose.cm-editor :is(.cm-content, .cm-scroller, .cm-line) {
   font-family: inherit;
   font-size: inherit;
-  line-height: var(--mg-leading) !important;
-  min-height: 0 !important;
+  line-height: var(--mg-leading);
+  min-height: 0;
   height: auto;
-  max-width: none !important;
+  max-width: none;
   width: 100%;
-  margin: 0 !important;
-  padding: 0 !important;
+  margin: 0;
+  padding: 0;
   background: transparent;
   outline: none;
 }
@@ -326,15 +326,15 @@ body .markdown-source-view .cm-editor .cm-content > .mg-origin[data-token],
 .mg-flow.mg-editing {
   min-height: max(1lh, var(--mg-space), var(--mg-occupied, 0px));
 }
-.mg-desk .mg-stack .mg-editing > .mg-compose {
-  position: absolute !important;
+.mg-desk .mg-stack .mg-editing > .mg-compose.cm-editor {
+  position: absolute;
   z-index: 1;
   top: 0;
   left: var(--mg-x, 0px);
   width: var(--mg-width, 100%);
 }
-.mg-desk .mg-stack .mg-editing > .mg-compose .cm-line {
-  padding-inline-start: var(--mg-indent, 0px) !important;
+.mg-desk .mg-stack .mg-editing > .mg-compose.cm-editor .cm-line {
+  padding-inline-start: var(--mg-indent, 0px);
   box-sizing: border-box;
 }
 .mg-compose .mg-space {
