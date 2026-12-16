@@ -532,6 +532,35 @@ test('empty lines in all three gaps survive blur, reload and Backspace without m
   assert.equal(second.view.state.doc.toString(), doc);
 });
 
+test('clicking the PDF preserves leading, interior and trailing blank lines beside a slide', async (t) => {
+  const { view, root, close } = await setup(sample);
+  t.after(close);
+  const source = '\nFirst\n\nSecond\n\n\nThird\n';
+  const col = root.querySelector('.mg-column');
+  const render = api.MarkdownRenderer.render;
+  t.after(() => {
+    api.MarkdownRenderer.render = render;
+  });
+  api.MarkdownRenderer.render = async (_, value, dom) => {
+    for (const text of value.trim().split(/\n{2,}/)) dom.createEl('p').textContent = text;
+  };
+  col.click();
+  const cm = EditorView.findFromDOM(root.querySelector('.mg-compose'));
+  cm.dispatch(cm.state.replaceSelection(source));
+  root.querySelector('.mg-paper').focus();
+  await waitFor(() => col.querySelector('.mg-rich p'));
+  const preview = col.querySelector('.mg-rich');
+  assert.equal(preview.style.paddingBlockStart, '1lh');
+  assert.equal(preview.style.paddingBlockEnd, '1lh');
+  assert.ok(preview.children[0].classList.contains('mg-before-gap'));
+  assert.equal(preview.children[1].style.marginBlockStart, '1lh');
+  assert.equal(preview.children[2].style.marginBlockStart, '2lh');
+  assert.equal(at(scan(view.state.doc.toString())[0], 1, origin), source);
+  preview.click();
+  const reopened = EditorView.findFromDOM(col.querySelector('.mg-compose'));
+  assert.ok(reopened.state.doc.toString().includes(source));
+});
+
 test('editing stays out of the PDF grid flow despite CodeMirror position priority', async (t) => {
   const { root, close } = await setup(sample);
   t.after(close);
@@ -619,6 +648,48 @@ test('arrow navigation uses one editor across gaps and pages without saving empt
   assert.equal(undo(view), false);
 });
 
+for (const vimMode of [true, false]) {
+  test(
+    (vimMode ? 'Vim' : 'Arrow') +
+      ' steps through a blank page at the measured line height and saves only at the selected row',
+    async (t) => {
+      const { root, view, plugin, close } = await setup(sample);
+      t.after(close);
+      plugin.app.vault.getConfig = () => vimMode;
+      const col = root.querySelector('.mg-column');
+      col.getBoundingClientRect = () => new w.DOMRect(0, 0, 300, 400);
+      col.click();
+      const cm = EditorView.findFromDOM(root.querySelector('.mg-compose'));
+      unwrapped(cm);
+      Object.defineProperty(cm, 'defaultLineHeight', { value: 32 });
+      const move = (down) =>
+        key(cm.contentDOM, vimMode ? (down ? 'j' : 'k') : down ? 'ArrowDown' : 'ArrowUp');
+      for (let i = 0; i < 5; i++) move(true);
+      move(false);
+      assert.equal(writingName(cm.contentDOM), 'Write beside page 1');
+      assert.equal(view.state.doc.toString(), sample);
+      assert.equal(cm.state.doc.toString(), '\n\n\n\n');
+      if (vimMode) key(cm.contentDOM, 'i');
+      cm.dispatch(cm.state.replaceSelection('at the diagram'));
+      const saved = view.state.doc.toString();
+      assert.equal(at(scan(saved)[0], 1, { across: 0, down: 3200 }), 'at the diagram');
+      key(cm.contentDOM, 'ArrowDown');
+      assert.equal(view.state.doc.toString(), saved);
+      assert.equal(writingName(cm.contentDOM), 'Write beside page 1');
+      key(cm.contentDOM, 'ArrowUp');
+      assert.equal(cm.state.doc.toString(), '\nat the diagram\n\n\n');
+      if (vimMode) {
+        key(cm.contentDOM, 'Escape');
+        key(cm.contentDOM, 'u');
+        assert.equal(view.state.doc.toString(), sample);
+      } else {
+        assert.ok(undo(view));
+        assert.equal(view.state.doc.toString(), sample);
+      }
+    },
+  );
+}
+
 test('Vim navigation preserves insert mode, motion keys and undo on return', async (t) => {
   const { view, plugin, root, close } = await setup(sample);
   t.after(close);
@@ -699,6 +770,35 @@ test('center command keeps the PDF mounted, both margins survive reload and deta
   assert.equal(second.view.state.doc.toString(), saved);
   key(page, 'Backspace', { shiftKey: true });
   assert.equal(second.view.state.doc.toString(), 'before\n\noriginal\n\nopposite');
+});
+
+test('Ctrl+D and Ctrl+U move an editable line through a blank margin without adding text', async (t) => {
+  const { root, plugin, view, close } = await setup(sample);
+  t.after(close);
+  plugin.app.vault.getConfig = () => true;
+  const page = root.querySelector('.mg-column');
+  page.getBoundingClientRect = () => new w.DOMRect(0, -view.scrollDOM.scrollTop, 300, 400);
+  page.click();
+  const cm = EditorView.findFromDOM(root.querySelector('.mg-compose'));
+  Object.defineProperty(cm, 'defaultLineHeight', { value: 20 });
+  cm.coordsAtPos = () => new w.DOMRect(0, 2, 1, 16);
+  const initial = cm.state.doc.toString();
+  const half = (letter, scroll) => {
+    key(cm.contentDOM, letter, { ctrlKey: true });
+    assert.equal(view.scrollDOM.scrollTop, scroll);
+    assert.equal(writingName(cm.contentDOM), 'Write beside page 1');
+    assert.equal(cm.state.doc.toString(), initial);
+    assert.equal(view.state.doc.toString(), sample);
+  };
+  half('d', 200);
+  half('u', 0);
+  half('d', 200);
+  key(cm.contentDOM, 'i');
+  cm.dispatch(cm.state.replaceSelection('Halfway'));
+  assert.equal(at(scan(view.state.doc.toString())[0], 1, { across: 0, down: 5000 }), 'Halfway');
+  key(cm.contentDOM, 'Escape');
+  key(cm.contentDOM, 'u');
+  assert.equal(view.state.doc.toString(), sample);
 });
 
 test('Vim half-page motions scroll the parent and stay on the second side without editing', async (t) => {

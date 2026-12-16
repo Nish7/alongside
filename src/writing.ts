@@ -7,8 +7,9 @@ import {
   type Place,
   type Piece,
 } from './lane.ts';
+import { direction, halfPage, step } from './navigation.ts';
 import { align, alignment, connectScrolling } from './geometry.ts';
-import { liveMarkdown, listIndent, listPrefix } from './markdown.ts';
+import { liveMarkdown, listIndent, listPrefix, preserveParagraphGaps } from './markdown.ts';
 import { EditorView, keymap, drawSelection } from '@codemirror/view';
 import { EditorState, EditorSelection } from '@codemirror/state';
 import { defaultKeymap, history, redo, undo } from '@codemirror/commands';
@@ -189,18 +190,26 @@ export class Column {
     scope.load();
     const fragment = this.area.win.createDiv();
     fragment.className = 'mg-rich';
-    if (this.flow) {
-      // Markdown collapses empty lines. Reserve their height even after blur.
-      const lines = item.value.split('\n');
-      fragment.style.minHeight = lines.length + 'lh';
+    // Markdown discards empty lines at both ends of a note. Reserve them in
+    // the preview too, including notes pinned beside a slide.
+    const value = item.value;
+    if (this.flow || this.writer) {
+      const lines = value.split('\n');
       const leading = lines.findIndex((line) => line.trim());
-      if (leading > 0) fragment.style.paddingBlockStart = leading + 'lh';
+      if (this.flow || leading < 0) fragment.style.minHeight = lines.length + 'lh';
+      if (leading >= 0) {
+        if (leading) fragment.style.paddingBlockStart = leading + 'lh';
+        let trailing = 0;
+        while (!lines[lines.length - 1 - trailing].trim()) trailing++;
+        if (trailing) fragment.style.paddingBlockEnd = trailing + 'lh';
+      }
     }
     item.element.replaceChildren(fragment);
     try {
-      await MarkdownRenderer.render(this.app, item.value, fragment, this.file, scope);
+      await MarkdownRenderer.render(this.app, value, fragment, this.file, scope);
+      if (this.writer && item.render === scope) preserveParagraphGaps(value, fragment);
     } catch {
-      fragment.textContent = item.value;
+      fragment.textContent = value;
     }
     if (!this.stopped && item.render === scope) this.arrange();
   }
@@ -249,7 +258,7 @@ export class Column {
   }
   private layout(session: Session) {
     const columnsByPlace = new Map(session.lane.map((col) => [col.page * 2 + Number(col.flow), col]));
-    align(session.cm, session.stack, session.lane, (place) =>
+    return align(session.cm, session.stack, session.lane, (place) =>
       columnsByPlace.get(place.n * 2 + Number(place.flow))!,
     );
   }
@@ -357,6 +366,28 @@ export class Column {
         }),
         EditorView.lineWrapping,
         liveMarkdown,
+        EditorView.domEventHandlers({
+          keydown: (event, cm) => {
+            const session = this.editing;
+            if (!session || session.failed) return false;
+            const delta = direction(event, cm);
+            if (!delta) return false;
+            const rows = this.layout(session);
+            if (event.ctrlKey) {
+              const frame = this.frame();
+              const distance = (delta * frame.clientHeight) / 2;
+              const top = frame.scrollTop;
+              if (!halfPage(cm, rows, distance)) return false;
+              this.layout(session);
+              frame.scrollTop = top + distance;
+              return true;
+            }
+            if (!step(cm, rows, delta)) return false;
+            this.layout(session);
+            cm.dispatch({ effects: EditorView.scrollIntoView(cm.state.selection.main.head) });
+            return true;
+          },
+        }),
         useVim ? [vim(), history(), placementHistory, drawSelection()] : [],
         EditorState.transactionFilter.of((tr) => {
           if (!tr.docChanged || !forbidden(tr.newDoc.toString())) return tr;

@@ -60,7 +60,8 @@ body .mg-desk[popover]:popover-open {
 .mg-flow .mg-rich {
   box-sizing: border-box;
 }
-.mg-flow .mg-rich > p {
+.mg-desk[data-mode='edit'] .mg-rich > p:not(:has(br)),
+.mg-flow .mg-rich > p:not(:has(br)) {
   white-space: pre-wrap;
 }
 .mg-slide {
@@ -89,11 +90,28 @@ body .mg-desk[popover]:popover-open {
 .mg-rich > :first-child {
   margin-block-start: 0;
 }
+.mg-rich > .mg-before-gap,
 .mg-rich > :last-child {
   margin-block-end: 0;
 }
 :is(.mg-column, .mg-flow) .mg-rich :is(p, li, ul, ol) {
   line-height: var(--mg-leading);
+}
+/* Use the same bullet and space as the inline editor. Leave tasks and loose lists alone. */
+.mg-desk[data-mode='edit'] .mg-rich > ul:not(:has(.task-list-item, input, p)) {
+  list-style: none;
+  padding-inline-start: 0;
+}
+.mg-desk[data-mode='edit'] .mg-rich > ul:not(:has(.task-list-item, input, p)) > li {
+  padding-block: 0;
+}
+.mg-desk[data-mode='edit'] .mg-rich > ul:not(:has(.task-list-item, input, p)) > li > .list-bullet {
+  display: none;
+}
+.mg-desk[data-mode='edit'] .mg-rich > ul:not(:has(.task-list-item, input, p)) > li::before {
+  content: '\2022\0020';
+  white-space: pre;
+  color: var(--list-marker-color, currentColor);
 }
 .mg-rich :is(iframe, img, table, pre) {
   max-width: 100%;
@@ -267,7 +285,6 @@ body .mg-desk[popover]:popover-open {
 
 .mg-compose .mg-bullet {
   color: var(--list-marker-color, currentColor);
-  font-weight: 700;
 }
 .mg-compose .mg-md-strong {
   font-weight: var(--bold-weight, 700);

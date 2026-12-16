@@ -67,7 +67,8 @@ export function align(
       box.start = Math.max(occupied, flow ? 0 : (pageHeight * box.place.pin.down) / 10000);
       occupied = box.start + box.height;
     }
-    return Math.ceil(occupied + inset);
+    // Keep fractional line heights. Rounding every gap up moves all later slides on blur.
+    return occupied + inset;
   });
   regions.forEach(({ area }, i) => {
     const h = sizes[i] + 'px';
@@ -81,7 +82,7 @@ export function align(
   const marks: Range<Decoration>[] = [];
   for (const row of boxes) {
     const target = row.region.area.getBoundingClientRect().top - base.top + row.start;
-    const gap = Math.max(0, Math.round((target - bottom) * 10) / 10);
+    const gap = Math.max(0, target - bottom);
     if (gap > 0)
       marks.push(Decoration.widget({ widget: new Space(gap), block: true, side: -1 }).range(row.from));
     if (row.place.pin.across) {
@@ -104,6 +105,7 @@ export function align(
   }
   const next = Decoration.set(marks, true);
   if (!RangeSet.eq([state.field(alignment)], [next])) cm.dispatch({ effects: position.of(next) });
+  return boxes;
 }
 
 // Alongside bundles its own Vim instance. Register a motion on that

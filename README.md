@@ -79,13 +79,13 @@ The PDF picker lists file paths in the current vault when you open it, filters t
 
 ## Vim and dark PDFs
 
-Each side of a PDF is one continuous editor. Use Up and Down or `j` and `k` to cross notes, page gaps and pages. Click at any unused height to start a new note. Vertical space used to align existing text with a slide stays out of copied text. Empty gaps and empty pages each have a writable line.
+Each side of a PDF is one continuous editor. Use Up and Down, or `j` and `k` in Vim Normal mode, to move one visible line at a time through text and blank margins. Stop beside a diagram and start typing there. In Vim, press `i` first. Moving through blank space leaves your Markdown unchanged.
 
 Use `V` followed by `j`, `k` or `G` to select lines. Use `y` to copy, `d` to delete, and `u` to undo, including across pages. Shift+Arrow selections work without Vim. In centered view each side has its own selection. PDF links and placement markers stay outside the editable text.
 
 | Keys | Motion |
 | --- | --- |
-| Ctrl+D / Ctrl+U | Half a window down / up |
+| Ctrl+D / Ctrl+U | Move down or up half a window, including into an empty margin |
 | Ctrl+F / Ctrl+B or Page Down / Page Up | One window down / up with two lines of overlap |
 | Ctrl+E / Ctrl+Y | Scroll down / up one line |
 | `gg` / `G` | Beginning / end of the PDF writing area |

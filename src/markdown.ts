@@ -5,6 +5,30 @@ import { placement, segments } from './lane.ts';
 import { GFM, parser } from '@lezer/markdown';
 
 const markdown = parser.configure(GFM);
+
+// A rendered paragraph break normally collapses any number of empty lines.
+// Only map top-level paragraphs, never blank lines inside code or a list.
+export function preserveParagraphGaps(source: string, root: HTMLElement) {
+  if (!/\n[ \t]*\n/.test(source)) return;
+  const paragraphs = root.querySelectorAll<HTMLElement>(':scope > p');
+  if (paragraphs.length < 2) return;
+  const tree = markdown.parse(source);
+  const nodes = tree.topNode.getChildren('Paragraph');
+  if (nodes.length !== paragraphs.length) return;
+  for (let i = 1; i < nodes.length; i++) {
+    const previous = paragraphs[i - 1];
+    const current = paragraphs[i];
+    if (previous.nextElementSibling !== current) continue;
+    const between = source.slice(nodes[i - 1].to, nodes[i].from);
+    if (between.trim()) continue;
+    const empty = between.split('\n').length - 2;
+    if (empty > 0) {
+      previous.classList.add('mg-before-gap');
+      current.style.marginBlockStart = empty + 'lh';
+    }
+  }
+}
+
 class Bullet extends WidgetType {
   toDOM(view: EditorView) {
     const dot = view.dom.win.createSpan();

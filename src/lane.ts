@@ -27,7 +27,7 @@ export function project(pieces: Piece[]) {
   };
 }
 
-const restore = StateEffect.define<Place[]>();
+export const restore = StateEffect.define<Place[]>();
 function mapLines(old: Place[], tr: Transaction) {
   const restored = tr.effects.find((effect) => effect.is(restore));
   if (restored && restored.value.length === tr.newDoc.lines) return restored.value;
