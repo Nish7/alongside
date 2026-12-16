@@ -289,32 +289,32 @@ body .mg-desk[popover]:popover-open {
   display: block;
 }
 
-.mg-compose .mg-bullet {
+:is(.mg-compose, .mg-source-line) .mg-bullet {
   color: var(--list-marker-color, currentColor);
 }
-.mg-compose .mg-md-strong {
+:is(.mg-compose, .mg-source-line) .mg-md-strong {
   font-weight: var(--bold-weight, 700);
 }
-.mg-compose .mg-md-em {
+:is(.mg-compose, .mg-source-line) .mg-md-em {
   font-style: italic;
 }
-.mg-compose .mg-md-strike {
+:is(.mg-compose, .mg-source-line) .mg-md-strike {
   text-decoration: line-through;
 }
-.mg-compose .mg-md-heading {
+:is(.mg-compose, .mg-source-line) .mg-md-heading {
   font-weight: 700;
   font-size: 1.15em;
 }
-.mg-compose .mg-md-link,
-.mg-compose .mg-md-task {
+:is(.mg-compose, .mg-source-line) .mg-md-link,
+:is(.mg-compose, .mg-source-line) .mg-md-task {
   color: var(--link-color, var(--interactive-accent));
 }
-.mg-compose .mg-md-code {
+:is(.mg-compose, .mg-source-line) .mg-md-code {
   font-family: var(--font-monospace, monospace);
   background: var(--code-background);
 }
-.mg-compose .mg-md-quote,
-.mg-compose .mg-md-syntax {
+:is(.mg-compose, .mg-source-line) .mg-md-quote,
+:is(.mg-compose, .mg-source-line) .mg-md-syntax {
   color: var(--text-muted);
 }
 
@@ -363,4 +363,40 @@ body .mg-desk[popover]:popover-open {
 }
 .mg-compose .mg-space {
   cursor: text;
+}
+
+/* Keep the unfocused margin on the editor's line grid. */
+.mg-rich > .mg-source-line {
+  position: relative;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+  margin: 0;
+  padding: 0;
+  line-height: var(--mg-leading);
+}
+.mg-delimiter {
+  opacity: 0.36;
+  color: var(--text-muted);
+}
+:is(.mg-compose, .mg-source-line) .mg-md-block-code {
+  font-family: var(--font-monospace, monospace);
+  background: var(--code-background);
+}
+:is(.mg-compose, .mg-source-line) .mg-md-fence {
+  color: var(--text-muted);
+}
+.mg-source-line .mg-check {
+  position: relative;
+  color: transparent;
+}
+.mg-source-line .mg-check input[type='checkbox'] {
+  position: absolute;
+  inset: 50% auto auto 0;
+  transform: translateY(-50%);
+  margin: 0;
+}
+.mg-source-line .copy-code-button {
+  position: absolute;
+  inset: 0 0 auto auto;
 }

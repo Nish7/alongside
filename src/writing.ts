@@ -9,7 +9,13 @@ import {
 } from './lane.ts';
 import { direction, halfPage, step } from './navigation.ts';
 import { align, alignment, connectScrolling } from './geometry.ts';
-import { liveMarkdown, listIndent, listPrefix, preserveWritingLayout } from './markdown.ts';
+import {
+  liveMarkdown,
+  listIndent,
+  listPrefix,
+  matchEditorLines,
+  preserveWritingLayout,
+} from './markdown.ts';
 import { EditorView, keymap, drawSelection } from '@codemirror/view';
 import { EditorState, EditorSelection } from '@codemirror/state';
 import { defaultKeymap, history, redo, undo } from '@codemirror/commands';
@@ -70,6 +76,9 @@ function previewOffset(item: Annotation, pointer: MouseEvent) {
   const doc = item.element.ownerDocument;
   const hit = doc.caretPositionFromPoint?.(pointer.clientX, pointer.clientY);
   if (!hit || hit.offsetNode.nodeType !== 3 || !item.element.contains(hit.offsetNode)) return;
+  const startAt = hit.offsetNode.parentElement?.dataset.from;
+  if (startAt !== undefined && hit.offsetNode.parentElement?.closest('.mg-source-line'))
+    return Number(startAt) + hit.offset;
   const text = hit.offsetNode.nodeValue;
   if (!text || !text.trim()) return;
   const match = (part: string, offset: number) => {
@@ -229,7 +238,8 @@ export class Column {
     item.element.replaceChildren(fragment);
     try {
       await MarkdownRenderer.render(this.app, value, fragment, this.file, scope);
-      if (this.writer && item.render === scope) preserveWritingLayout(value, fragment);
+      if (this.writer && item.render === scope && !matchEditorLines(value, fragment))
+        preserveWritingLayout(value, fragment);
     } catch {
       fragment.textContent = value;
     }

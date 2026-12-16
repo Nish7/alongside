@@ -968,9 +968,10 @@ test('an unfinished code fence cannot turn off bullets on the next page', async 
   root.querySelector('.mg-rich').click();
   const cm = EditorView.findFromDOM(root.querySelector('.mg-compose'));
   assert.equal(cm.dom.querySelectorAll('.mg-bullet').length, 1);
-  assert.equal(cm.dom.querySelector('.mg-md-strong').textContent, 'gamma');
+  assert.equal(cm.dom.querySelectorAll('.mg-md-strong .mg-delimiter').length, 2);
   cm.dispatch({ selection: { anchor: cm.state.doc.line(5).from } });
   assert.equal(cm.dom.querySelector('.mg-md-strong').textContent, '**gamma**');
+  assert.equal(cm.dom.querySelectorAll('.mg-md-strong .mg-delimiter').length, 0);
 });
 
 test('sample notes survive immediate exit, reopening and undo without touching the other margin', async (t) => {
@@ -1113,4 +1114,97 @@ test('undo after an immediate return to the second margin only undoes the new ty
   assert.equal(view.state.doc.toString(), before);
   assert.ok(redo(view));
   assert.equal(view.state.doc.toString(), after);
+});
+
+test('leaving a margin preserves rich source lines, blank rows, controls and click positions', async (t) => {
+  const { root, view, close } = await setup(sample);
+  t.after(close);
+  const text = [
+    '',
+    '## Title',
+    '',
+    '1. first',
+    '2. second',
+    '',
+    '- Parent',
+    '  - Nested',
+    '  continuation',
+    '',
+    '> Quote',
+    '',
+    '- [ ] Task',
+    '',
+    '~~~js',
+    'repeat',
+    'repeat',
+    '~~~',
+    '',
+    '**Bold** and *italic*',
+    '',
+  ].join('\n');
+  const col = root.querySelector('.mg-column');
+  const render = api.MarkdownRenderer.render;
+  const box = w.createEl('input');
+  box.type = 'checkbox';
+  const copy = w.createEl('button');
+  copy.className = 'copy-code-button';
+  copy.createEl('svg');
+  t.after(() => {
+    api.MarkdownRenderer.render = render;
+  });
+  api.MarkdownRenderer.render = async (_, value, dom) => {
+    dom.createEl('li').append(box);
+    dom.createEl('pre').append(copy);
+  };
+  col.click();
+  const editor = EditorView.findFromDOM(col.querySelector('.mg-compose'));
+  editor.dispatch(editor.state.replaceSelection(text));
+  root.querySelector('.mg-paper').focus();
+  await waitFor(() => col.querySelector('.mg-source-line'));
+  const lines = col.querySelectorAll('.mg-source-line');
+  assert.equal(lines.length, text.split('\n').length);
+  assert.equal(lines[7].textContent, '  • Nested');
+  assert.equal(lines[8].textContent, '  continuation');
+  assert.equal(lines[10].textContent, '> Quote');
+  assert.equal(lines[12].querySelector('input'), box);
+  assert.equal(lines[14].querySelector('button'), copy);
+  assert.equal(lines[19].querySelectorAll('.mg-delimiter').length, 4);
+  assert.equal(col.querySelector('.mg-rich').style.paddingBlockStart, '');
+  assert.equal(col.querySelector('.mg-rich').style.paddingBlockEnd, '');
+  const target = lines[16].querySelector('span');
+  const saved = w.document.caretPositionFromPoint;
+  t.after(() => {
+    if (saved) w.document.caretPositionFromPoint = saved;
+    else delete w.document.caretPositionFromPoint;
+  });
+  w.document.caretPositionFromPoint = () => ({ offsetNode: target.firstChild, offset: 3 });
+  target.click();
+  const active = EditorView.findFromDOM(col.querySelector('.mg-compose'));
+  active.dispatch(active.state.replaceSelection('!'));
+  assert.equal(
+    at(scan(view.state.doc.toString())[0], 1, origin),
+    text.replace('repeat\nrepeat', 'repeat\nrep!eat'),
+  );
+});
+
+test('rich lines with a link keep the Obsidian renderer and the original link', async (t) => {
+  const { root, close } = await setup(sample);
+  t.after(close);
+  const col = root.querySelector('.mg-column');
+  const render = api.MarkdownRenderer.render;
+  t.after(() => {
+    api.MarkdownRenderer.render = render;
+  });
+  const link = w.createEl('a');
+  link.textContent = 'reference';
+  api.MarkdownRenderer.render = async (_, value, dom) => {
+    dom.createEl('p').append(link);
+  };
+  col.click();
+  const editor = EditorView.findFromDOM(col.querySelector('.mg-compose'));
+  editor.dispatch(editor.state.replaceSelection('## Heading\n\n[reference](https://example.org)'));
+  root.querySelector('.mg-paper').focus();
+  await waitFor(() => col.querySelector('.mg-rich a'));
+  assert.equal(col.querySelector('.mg-rich a'), link);
+  assert.equal(col.querySelector('.mg-source-line'), null);
 });

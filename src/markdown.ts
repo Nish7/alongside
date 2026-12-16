@@ -64,7 +64,32 @@ const styles: Record<string, string> = {
   HeaderMark: 'syntax',
   EmphasisMark: 'syntax',
   CodeMark: 'syntax',
+  StrikethroughMark: 'syntax',
+  FencedCode: 'block-code',
 };
+// Use one set of source ranges for the editor and the unfocused margin.
+// An inactive delimiter still occupies its measured width, so revealing it
+// on the cursor line cannot rewrap the paragraph.
+interface Token {
+  from: number;
+  to: number;
+  style: string;
+}
+function tokens(source: string) {
+  const marks: Token[] = [];
+  markdown.parse(source).iterate({
+    enter(node) {
+      const { name, from, to } = node;
+      if (from === to) return;
+      let style = name.startsWith('ATXHeading') ? 'heading' : styles[name];
+      if (name === 'ListMark' && /^[-+*][ \t]/.test(source.slice(from, to + 1))) style = 'bullet';
+      if (name === 'CodeMark' && node.node.parent?.name === 'FencedCode') style = 'fence';
+      if (style) marks.push({ from, to, style });
+    },
+  });
+  return marks;
+}
+
 function decorate(state: EditorState) {
   const { doc } = state;
   const active = doc.lineAt(state.selection.main.head);
@@ -72,29 +97,84 @@ function decorate(state: EditorState) {
   for (const part of segments(doc, state.field(placement))) {
     if (part.from === part.to) continue;
     const source = state.sliceDoc(part.from, part.to);
-    markdown.parse(source).iterate({
-      enter(node) {
-        const { name } = node;
-        const from = node.from + part.from,
-          to = node.to + part.from;
-        if (from === to) return;
-        if (name === 'ListMark' && /^[-+*][ \t]/.test(source.slice(node.from, node.to + 1))) {
-          marks.push(bullet.range(from, to));
-          return;
-        }
-        const style = name.startsWith('ATXHeading') ? 'heading' : styles[name];
-        const inactive = to < active.from || from > active.to;
-        if (
-          inactive &&
-          (style === 'syntax' || name === 'StrikethroughMark') &&
-          node.node.parent?.name !== 'FencedCode'
-        ) {
-          marks.push(Decoration.replace({}).range(from, to));
-        } else if (style) marks.push(Decoration.mark({ class: 'mg-md-' + style }).range(from, to));
-      },
-    });
+    for (const token of tokens(source)) {
+      const from = part.from + token.from,
+        to = part.from + token.to;
+      const inactive = to < active.from || from > active.to;
+      if (token.style === 'bullet') marks.push(bullet.range(from, to));
+      else {
+        const faded = inactive && token.style === 'syntax' ? ' mg-delimiter' : '';
+        marks.push(Decoration.mark({ class: 'mg-md-' + token.style + faded }).range(from, to));
+      }
+    }
   }
   return Decoration.set(marks, true);
+}
+
+// Obsidian's block renderer collapses continuation lines, changes indentation
+// and removes fences. Match CodeMirror's lines for these forms in Live Preview.
+// Keep interactive embeds, callouts, links and plugin-rendered content native.
+export function matchEditorLines(source: string, root: HTMLElement) {
+  if (!/^(?:[ \t]+\S|\d+[.)]\s|>|#{1,6} |~~~|```|[-*+] \[[ xX]\])|[*_`~]/m.test(source)) return false;
+  if (
+    root.querySelector(
+      'a, img, iframe, video, audio, table, .callout, .math, .internal-embed, [class*="block-language-"], .mermaid, .markdown-embed, .footnotes, .cm-embed-block, svg:not(button *, .list-bullet *), button:not(.copy-code-button), input:not([type=checkbox])',
+    )
+  )
+    return false;
+  if (/\[\[|^>\s*\[!|^\s*(?:---+|\*\*\*+)\s*$|<\/?[a-z][^>]*>/im.test(source)) return false;
+  const marks = tokens(source);
+  const checks = [...root.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
+  if (checks.length !== marks.filter((t) => t.style === 'task').length) return false;
+  const copy = [...root.querySelectorAll<HTMLButtonElement>('.copy-code-button')];
+  const dom = root.ownerDocument;
+  const fragment = dom.createDocumentFragment();
+  let offset = 0,
+    index = 0;
+  const stack: Token[] = [];
+  for (const text of source.split('\n')) {
+    const line = root.win.createDiv();
+    line.className = 'mg-source-line';
+    line.dataset.from = String(offset);
+    fragment.append(line);
+    const end = offset + text.length;
+    if (!text) line.createEl('br');
+    while (offset < end) {
+      while (stack.length && stack[stack.length - 1].to <= offset) stack.pop();
+      while (index < marks.length && marks[index].from <= offset) {
+        const mark = marks[index++];
+        if (mark.to > offset) stack.push(mark);
+      }
+      const stop = Math.min(end, marks[index]?.from ?? end, stack.at(-1)?.to ?? end);
+      const value = source.slice(offset, stop);
+      const span = root.win.createSpan();
+      span.dataset.from = String(offset);
+      const type = stack.at(-1)?.style;
+      span.className = stack
+        .map((t) => (t.style === 'bullet' ? 'mg-bullet' : 'mg-md-' + t.style))
+        .join(' ');
+      span.textContent = type === 'bullet' ? '•' : value;
+      if (type === 'syntax') span.classList.add('mg-delimiter');
+      if (type === 'task') {
+        const box = checks.shift();
+        if (box) {
+          span.classList.add('mg-check');
+          span.append(box);
+        }
+      }
+      if (type === 'fence' && stack.some((t) => t.style === 'block-code' && t.from === offset)) {
+        const button = copy.shift();
+        if (button) line.append(button);
+      }
+      line.append(span);
+      offset = stop;
+    }
+    offset++;
+  }
+  root.style.removeProperty('padding-block-start');
+  root.style.removeProperty('padding-block-end');
+  root.replaceChildren(fragment);
+  return true;
 }
 export const liveMarkdown = StateField.define({
   create: decorate,
