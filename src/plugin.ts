@@ -11,6 +11,7 @@ import {
   loadPdfJs,
   type MarkdownPostProcessorContext,
 } from 'obsidian';
+import { isolateHistory } from '@codemirror/commands';
 import { StateField, type EditorState } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
 import { createInsert, patch, scan, type Insert, type Operation } from './document.ts';
@@ -50,7 +51,7 @@ const commands: Record<Tool, string> = {
   detach: 'Remove PDF and keep notes',
 };
 
-function commit(view: EditorView, uid: string, action: Operation) {
+function commit(view: EditorView, uid: string, action: Operation, firstEdit = false) {
   const src = view.state.doc.toString();
   const item = scan(src).find((x) => x.uid === uid);
   if (!item) {
@@ -63,6 +64,7 @@ function commit(view: EditorView, uid: string, action: Operation) {
     const detach = action.type === 'detach';
     view.dispatch({
       changes: change,
+      annotations: firstEdit ? isolateHistory.of('before') : undefined,
       selection: detach ? { anchor: item.start } : undefined,
       scrollIntoView: detach,
       userEvent:
@@ -104,7 +106,7 @@ class Inline extends WidgetType {
       'edit',
       {
         view,
-        commit: (op) => commit(view, uid, op),
+        commit: (op, firstEdit) => commit(view, uid, op, firstEdit),
       },
       view.scrollDOM,
     ));

@@ -972,3 +972,145 @@ test('an unfinished code fence cannot turn off bullets on the next page', async 
   cm.dispatch({ selection: { anchor: cm.state.doc.line(5).from } });
   assert.equal(cm.dom.querySelector('.mg-md-strong').textContent, '**gamma**');
 });
+
+test('sample notes survive immediate exit, reopening and undo without touching the other margin', async (t) => {
+  for (const name of ['Start here', 'Centered PDF']) {
+    const original = readFileSync(
+      new URL('../Alongside Demo/' + name + '.md', import.meta.url),
+      'utf8',
+    );
+    const { root, view, close } = await setup(original);
+    t.after(close);
+    const flow = root.querySelector('.mg-flow:not([data-other])');
+    const pdf = root.querySelector('.mg-paper');
+    const text = 'Résumé 📄\n\n- First\n- Second\n\n- Third\n\n';
+    flow.click();
+    const editor = EditorView.findFromDOM(flow.querySelector('.mg-compose'));
+    editor.dispatch(editor.state.replaceSelection(text));
+    pdf.focus();
+    await waitFor(() => !root.querySelector('.mg-compose'));
+    const saved = view.state.doc.toString();
+    const block = scan(saved)[0];
+    assert.equal(block.gaps[0].entries[0].body, text);
+    assert.equal(undo(view), true);
+    assert.equal(view.state.doc.toString(), original);
+    assert.equal(redo(view), true);
+    assert.equal(view.state.doc.toString(), saved);
+    const reopened = await setup(saved);
+    t.after(reopened.close);
+    const first = reopened.root.querySelector('.mg-flow:not([data-other])');
+    assert.equal(first.querySelector('.mg-rich').textContent, text);
+    first.click();
+    const child = EditorView.findFromDOM(first.querySelector('.mg-compose'));
+    assert.ok(child.state.doc.toString().startsWith(text));
+    key(child.contentDOM, 'Escape');
+    await waitFor(() => !reopened.root.querySelector('.mg-compose'));
+    assert.equal(reopened.view.state.doc.toString(), saved);
+  }
+});
+
+test('rapid switches between margins keep a single editor and every edit on its own side', async (t) => {
+  const { root, view, close } = await setup(
+    createInsert('Sample.pdf', { side: 'left', percent: 47, centered: true }, 'rapid'),
+  );
+  t.after(close);
+  const sides = ['.mg-column:not([data-other])', '.mg-column[data-other]'];
+  const expected = ['', ''];
+  for (let i = 0; i < 24; i++) {
+    const side = i % 2;
+    const area = root.querySelector(sides[side]);
+    area.click();
+    await Promise.resolve();
+    assert.equal(root.querySelectorAll('.mg-compose').length, 1);
+    const cm = EditorView.findFromDOM(area.querySelector('.mg-compose'));
+    const suffix = ' ' + i;
+    const from = cm.state.doc.line(2).to;
+    cm.dispatch({ changes: { from, insert: suffix } });
+    expected[side] += suffix;
+    if (i % 3 === 0) {
+      root.querySelector('.mg-paper').focus();
+      await Promise.resolve();
+    }
+  }
+  root.querySelector('.mg-paper').focus();
+  await waitFor(() => !root.querySelector('.mg-compose'));
+  const source = view.state.doc.toString();
+  const item = scan(source)[0];
+  assert.deepEqual(
+    [item.leaves, item.otherLeaves].map((rows) => rows[0].entries[0].body),
+    expected,
+  );
+  const fresh = await setup(source);
+  t.after(fresh.close);
+  assert.deepEqual(
+    sides.map((s) => fresh.root.querySelector(s + ' .mg-rich').textContent),
+    expected,
+  );
+});
+
+test('clicking rendered text edits that source line even when Markdown hides the lines above it', async (t) => {
+  const { root, view, close } = await setup(sample);
+  t.after(close);
+  const col = root.querySelector('.mg-column');
+  col.click();
+  const cm = EditorView.findFromDOM(col.querySelector('.mg-compose'));
+  const text = '~~~js\nAlpha\nBravo\n~~~\n\n> One\n> Two';
+  cm.dispatch(cm.state.replaceSelection(text));
+  const pdf = root.querySelector('.mg-paper');
+  pdf.focus();
+  await waitFor(() => !root.querySelector('.mg-compose'));
+  const hit = w.document.caretPositionFromPoint;
+  t.after(() => {
+    if (hit) w.document.caretPositionFromPoint = hit;
+    else delete w.document.caretPositionFromPoint;
+  });
+  for (const [shown, word] of [
+    ['Alpha\nBravo\n', 'Bravo'],
+    ['One\nTwo', 'Two'],
+  ]) {
+    const preview = col.querySelector('.mg-rich');
+    preview.textContent = shown;
+    w.document.caretPositionFromPoint = () => ({
+      offsetNode: preview.firstChild,
+      offset: shown.indexOf(word) + 1,
+    });
+    preview.click();
+    const child = EditorView.findFromDOM(col.querySelector('.mg-compose'));
+    const expected = text.indexOf(word) + 1;
+    child.dispatch(child.state.replaceSelection('!'));
+    assert.equal(
+      at(scan(view.state.doc.toString())[0], 1, origin),
+      text.slice(0, expected) + '!' + text.slice(expected),
+    );
+    pdf.focus();
+    await waitFor(() => !root.querySelector('.mg-compose'));
+    assert.ok(undo(view));
+    assert.equal(at(scan(view.state.doc.toString())[0], 1, origin), text);
+  }
+});
+
+test('undo after an immediate return to the second margin only undoes the new typing', async (t) => {
+  const { root, view, close } = await setup(
+    createInsert('Sample.pdf', { side: 'right', percent: 46, centered: true }, 'history'),
+  );
+  t.after(close);
+  const area = root.querySelector('.mg-column[data-other]');
+  const type = async (text) => {
+    area.click();
+    const cm = EditorView.findFromDOM(area.querySelector('.mg-compose'));
+    for (const char of text) {
+      cm.dispatch({ changes: { from: cm.state.doc.line(2).to, insert: char } });
+    }
+    root.querySelector('.mg-paper').focus();
+    await waitFor(() => !root.querySelector('.mg-compose'));
+  };
+  await type('First');
+  const before = view.state.doc.toString();
+  await type(' second');
+  const after = view.state.doc.toString();
+  assert.ok(after.includes('First second'));
+  assert.ok(undo(view));
+  assert.equal(view.state.doc.toString(), before);
+  assert.ok(redo(view));
+  assert.equal(view.state.doc.toString(), after);
+});

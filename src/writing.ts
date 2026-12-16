@@ -28,7 +28,7 @@ import {
 
 export interface Writer {
   view: EditorView;
-  commit: (action: Operation) => boolean;
+  commit: (action: Operation, firstEdit?: boolean) => boolean;
 }
 function delimit(mark: string) {
   return (v: EditorView) => {
@@ -63,6 +63,28 @@ interface Annotation {
   value: string;
   render?: Component;
 }
+// Preview and source can wrap differently, and fences are invisible in preview.
+// Resolve the clicked text before replacing the preview with CodeMirror. Fall
+// back to coordinates for ambiguous matches and content supplied by plugins.
+function previewOffset(item: Annotation, pointer: MouseEvent) {
+  const doc = item.element.ownerDocument;
+  const hit = doc.caretPositionFromPoint?.(pointer.clientX, pointer.clientY);
+  if (!hit || hit.offsetNode.nodeType !== 3 || !item.element.contains(hit.offsetNode)) return;
+  const text = hit.offsetNode.nodeValue;
+  if (!text || !text.trim()) return;
+  const match = (part: string, offset: number) => {
+    const index = item.value.indexOf(part);
+    if (index >= 0 && index === item.value.lastIndexOf(part)) return index + offset;
+  };
+  const exact = match(text, hit.offset);
+  if (exact !== undefined) return exact;
+  // A single DOM text node may span several source lines with separate prefixes.
+  const start = text.lastIndexOf('\n', hit.offset - 1) + 1;
+  const end = text.indexOf('\n', hit.offset);
+  const line = text.slice(start, end < 0 ? text.length : end);
+  if (line.trim() && hit.offset >= start) return match(line, hit.offset - start);
+}
+
 interface Session {
   cm: EditorView;
   lane: Column[];
@@ -132,7 +154,7 @@ export class Column {
       const target = e.target as HTMLElement;
       if (target.closest('a,button,input,details,textarea,video,.mg-compose')) return;
       const found = Array.from(this.cards.values()).find((item) => item.element.contains(target));
-      if (found) this.start(found, e);
+      if (found) this.start(found, e, previewOffset(found, e));
       else if (this.flow) this.start(this.locate(origin), e);
       else if (target === area) {
         const y = e.clientY - area.getBoundingClientRect().top;
@@ -271,7 +293,7 @@ export class Column {
     );
   }
 
-  private start(item: Annotation, pointer?: MouseEvent) {
+  private start(item: Annotation, pointer?: MouseEvent, offset?: number) {
     const writer = this.writer;
     const stack = this.area.closest<HTMLElement>('.mg-stack');
     if (!writer || !stack || this.stopped) return;
@@ -305,7 +327,7 @@ export class Column {
         address(p.place.pin) === address(item.pin),
     );
     const from = parts.slice(0, index).reduce((n, p) => n + p.value.length + 1, 0);
-    const state = this.createState(lane, parts, from + item.value.length);
+    const state = this.createState(lane, parts, from + (offset ?? item.value.length));
     const cm = new EditorView({ parent: this.area, state });
     const session: Session = { lane, owner: this, cm, stack, saving: false, failed: false };
     for (const col of lane) col.editing = session;
@@ -313,7 +335,7 @@ export class Column {
     cm.dom.addEventListener('mousedown', this.spaceClick, true);
     this.layout(session);
     cm.focus();
-    if (pointer && item.value) {
+    if (pointer && item.value && offset === undefined) {
       const pos = cm.posAtCoords({ x: pointer.clientX, y: pointer.clientY }, false);
       cm.dispatch({ selection: { anchor: Math.max(from, Math.min(from + item.value.length, pos)) } });
     }
@@ -349,6 +371,8 @@ export class Column {
     const vault = this.app.vault as { getConfig?: (key: string) => unknown };
     const useVim =
       vault.getConfig?.('vimMode') === true || writer.view?.scrollDOM.classList.contains('cm-vimMode');
+    // Keep typing grouped within a session, but never undo through a PDF click.
+    let firstEdit = true;
     const { doc, places } = project(parts);
     return EditorState.create({
       doc,
@@ -422,7 +446,7 @@ export class Column {
           try {
             const action: Operation =
               changes.length === 1 ? changes[0] : { type: 'batch', writes: changes };
-            if (!writer.commit(action)) {
+            if (!writer.commit(action, firstEdit)) {
               session.failed = true;
               new Notice(
                 'Alongside could not save this change. Copy your text before leaving the editor.',
@@ -430,6 +454,7 @@ export class Column {
               );
             }
           } finally {
+            firstEdit = false;
             session.saving = false;
           }
         }),

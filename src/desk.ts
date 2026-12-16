@@ -222,13 +222,17 @@ export class Desk extends Component {
     const alternate: Writer | undefined = writer
       ? {
           view: writer.view,
-          commit: (op) =>
+          commit: (op, firstEdit) =>
             op.type === 'batch'
-              ? writer.commit({
-                  type: 'batch',
-                  writes: op.writes.map((write) => ({ ...write, other: true })),
-                })
-              : (op.type === 'edit' || op.type === 'gap') && writer.commit({ ...op, other: true }),
+              ? writer.commit(
+                  {
+                    type: 'batch',
+                    writes: op.writes.map((write) => ({ ...write, other: true })),
+                  },
+                  firstEdit,
+                )
+              : (op.type === 'edit' || op.type === 'gap') &&
+                writer.commit({ ...op, other: true }, firstEdit),
         }
       : undefined;
     for (const flow of [true, false]) {
