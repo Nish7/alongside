@@ -40,7 +40,7 @@ Save the [original arXiv PDF](https://arxiv.org/pdf/1706.03762v7#page=1) as `Att
 
 ## Write and navigate
 
-Use **Alongside → Insert PDF notes** from the command palette on a blank line and choose a vault PDF. The PDF and notes scroll together. Click at the height of a diagram to begin a note at the left writing margin. Click another empty height for a separate thought. Existing writing opens for editing. Type `- ` to see a bullet immediately. Headings, emphasis, inline code, links and strikethrough have live styling. Formatting markers fade out when the cursor leaves the line. Obsidian renders the full Markdown when you leave the margin. Empty clicks leave the document unchanged.
+Use **Alongside → Insert PDF notes** from the command palette on a blank line and choose a vault PDF. The PDF and notes scroll together. Click at the height of a diagram to begin a note at the left writing margin. Click another empty height for a separate thought. Existing writing opens for editing. Type `- ` to see a bullet immediately. Headings, emphasis, inline code, links and strikethrough have live styling. Formatting markers dim when the cursor leaves the line. In Live Preview, headings, lists, quotes and fenced code keep their line spacing when you click the PDF. Notes with links, embeds or other interactive content use Obsidian’s renderer and may still reflow. Empty clicks leave the document unchanged.
 
 ### Center the PDF
 
