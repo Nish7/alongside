@@ -532,6 +532,25 @@ test('empty lines in all three gaps survive blur, reload and Backspace without m
   assert.equal(second.view.state.doc.toString(), doc);
 });
 
+test('editing stays out of the PDF grid flow despite CodeMirror position priority', async (t) => {
+  const { root, close } = await setup(sample);
+  t.after(close);
+  root.querySelector('.mg-flow').click();
+  const editor = root.querySelector('.mg-compose.cm-editor');
+  assert.ok(editor);
+  const sheet = w.document.createElement('style');
+  sheet.textContent = readFileSync('release/margin/styles.css', 'utf8');
+  w.document.head.append(sheet);
+  t.after(() => sheet.remove());
+  // jsdom does not model the cascade between competing !important rules reliably.
+  const rule = Array.from(sheet.sheet.cssRules).find(
+    (entry) =>
+      entry.selectorText && editor.matches(entry.selectorText) && entry.style.position === 'absolute',
+  );
+  assert.ok(rule);
+  assert.equal(rule.style.getPropertyPriority('position'), 'important');
+});
+
 test('wide PDF widgets can paint beyond the readable column without restyling the editor', async (t) => {
   const { root, close, view } = await setup(sample);
   t.after(close);

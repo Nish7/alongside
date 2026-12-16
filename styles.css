@@ -327,7 +327,8 @@ body .mg-desk[popover]:popover-open {
   min-height: max(1lh, var(--mg-space), var(--mg-occupied, 0px));
 }
 .mg-desk .mg-stack .mg-editing > .mg-compose.cm-editor {
-  position: absolute;
+  /* Override CodeMirror's relative !important so the editor cannot inflate its own grid row. */
+  position: absolute !important;
   z-index: 1;
   top: 0;
   left: var(--mg-x, 0px);
