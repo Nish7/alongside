@@ -561,6 +561,40 @@ test('clicking the PDF preserves leading, interior and trailing blank lines besi
   assert.ok(reopened.state.doc.toString().includes(source));
 });
 
+test('a loose list keeps its typed gaps and one bullet separator on PDF focus', async (t) => {
+  const { view, root, close } = await setup(sample);
+  t.after(close);
+  const source = '- First\n- Second\n\n- Third\n\nAfter the list\n\n';
+  const col = root.querySelector('.mg-column');
+  const render = api.MarkdownRenderer.render;
+  t.after(() => {
+    api.MarkdownRenderer.render = render;
+  });
+  api.MarkdownRenderer.render = async (_, value, dom) => {
+    const ul = dom.createEl('ul');
+    for (const text of ['First', 'Second', 'Third']) {
+      const li = ul.createEl('li');
+      li.append('\n');
+      li.createEl('p').textContent = text;
+      li.append('\n');
+    }
+    dom.createEl('p').textContent = 'After the list';
+  };
+  col.click();
+  const cm = EditorView.findFromDOM(root.querySelector('.mg-compose'));
+  cm.dispatch(cm.state.replaceSelection(source));
+  root.querySelector('.mg-paper').focus();
+  await waitFor(() => col.querySelector('.mg-inline-bullets'));
+  const preview = col.querySelector('.mg-rich');
+  const items = preview.querySelectorAll('li');
+  assert.equal(items[0].firstChild.tagName, 'P');
+  assert.equal(items[1].style.marginBlockStart, '0lh');
+  assert.equal(items[2].style.marginBlockStart, '1lh');
+  assert.equal(preview.lastElementChild.style.marginBlockStart, '1lh');
+  assert.equal(preview.style.paddingBlockEnd, '2lh');
+  assert.equal(at(scan(view.state.doc.toString())[0], 1, origin), source);
+});
+
 test('editing stays out of the PDF grid flow despite CodeMirror position priority', async (t) => {
   const { root, close } = await setup(sample);
   t.after(close);

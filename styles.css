@@ -97,18 +97,24 @@ body .mg-desk[popover]:popover-open {
 :is(.mg-column, .mg-flow) .mg-rich :is(p, li, ul, ol) {
   line-height: var(--mg-leading);
 }
-/* Use the same bullet and space as the inline editor. Leave tasks and loose lists alone. */
-.mg-desk[data-mode='edit'] .mg-rich > ul:not(:has(.task-list-item, input, p)) {
+/* Match the editor's inline bullet, including lists with blank lines. */
+.mg-rich > ul.mg-inline-bullets {
   list-style: none;
   padding-inline-start: 0;
 }
-.mg-desk[data-mode='edit'] .mg-rich > ul:not(:has(.task-list-item, input, p)) > li {
+.mg-rich > ul.mg-inline-bullets > li {
   padding-block: 0;
+  margin-block: 0;
+  list-style: none;
 }
-.mg-desk[data-mode='edit'] .mg-rich > ul:not(:has(.task-list-item, input, p)) > li > .list-bullet {
+.mg-rich > ul.mg-inline-bullets > li > p {
+  display: inline;
+  margin: 0;
+}
+.mg-rich > ul.mg-inline-bullets > li > .list-bullet {
   display: none;
 }
-.mg-desk[data-mode='edit'] .mg-rich > ul:not(:has(.task-list-item, input, p)) > li::before {
+.mg-rich > ul.mg-inline-bullets > li::before {
   content: '\2022\0020';
   white-space: pre;
   color: var(--list-marker-color, currentColor);

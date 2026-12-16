@@ -9,7 +9,7 @@ import {
 } from './lane.ts';
 import { direction, halfPage, step } from './navigation.ts';
 import { align, alignment, connectScrolling } from './geometry.ts';
-import { liveMarkdown, listIndent, listPrefix, preserveParagraphGaps } from './markdown.ts';
+import { liveMarkdown, listIndent, listPrefix, preserveWritingLayout } from './markdown.ts';
 import { EditorView, keymap, drawSelection } from '@codemirror/view';
 import { EditorState, EditorSelection } from '@codemirror/state';
 import { defaultKeymap, history, redo, undo } from '@codemirror/commands';
@@ -207,7 +207,7 @@ export class Column {
     item.element.replaceChildren(fragment);
     try {
       await MarkdownRenderer.render(this.app, value, fragment, this.file, scope);
-      if (this.writer && item.render === scope) preserveParagraphGaps(value, fragment);
+      if (this.writer && item.render === scope) preserveWritingLayout(value, fragment);
     } catch {
       fragment.textContent = value;
     }

@@ -43,15 +43,21 @@ export function align(
 ) {
   const { state } = cm;
   const rows = segments(state.doc, state.field(placement));
+  // CodeMirror starts with an estimated line height before measuring the
+  // mounted editor. Use the column's actual leading as the minimum on frame one.
+  const area = regions[0].area;
+  const leading = parseFloat(area.win.getComputedStyle(area).lineHeight) || cm.defaultLineHeight;
   const boxes = rows.map((row) => {
     let height = 0;
     for (let i = row.first; i <= row.last; i++) {
       const block = cm.lineBlockAt(state.doc.line(i).from);
       const parts = block.type;
-      height +=
+      const measured =
         typeof parts !== 'number'
           ? parts.reduce((sum, p) => sum + (p.type === BlockType.Text ? p.height : 0), 0)
           : block.height;
+      // Keep the browser's subpixel rounding once a line has been measured.
+      height += measured + 0.5 < leading ? leading : measured;
     }
     return { ...row, height: height || cm.defaultLineHeight, region: resolve(row.place), start: 0 };
   });
